@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Ошибка сервера{% endblock %}
+{% block content %}
+<div class="container py-5">
+    <div class="card mx-auto" style="max-width: 640px;">
+        <div class="card-body text-center p-5">
+            <div class="display-4 fw-bold text-danger">500</div>
+            <h1 class="h3 mt-2">Ошибка сервера</h1>
+            <p class="text-muted">Мы уже знаем о проблеме. Попробуйте обновить страницу позже.</p>
+            <a class="btn btn-brand" href="{% url 'loyalty:home' %}">На главную</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
