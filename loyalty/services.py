@@ -207,11 +207,12 @@ def approve_redemption(request_obj: RedemptionRequest, user=None, comment: str =
         reward = Reward.objects.select_for_update().get(pk=request_obj.reward_id)
         if reward.stock <= 0:
             raise ValidationError("Награда закончилась, заявку нельзя одобрить.")
-        if profile.points_balance < reward.cost_points:
+        points = request_obj.points_spent
+        if profile.points_balance < points:
             raise ValidationError("У участника недостаточно баллов.")
         _change_balance(
             profile,
-            -reward.cost_points,
+            -points,
             PointTransaction.Type.SPENDING,
             f"Награда «{reward.name}»",
             user,
@@ -220,7 +221,6 @@ def approve_redemption(request_obj: RedemptionRequest, user=None, comment: str =
         reward.stock -= 1
         reward.save(update_fields=["stock"])
         request_obj.status = RedemptionRequest.Status.APPROVED
-        request_obj.points_spent = reward.cost_points
         request_obj.manager_comment = comment
         request_obj.processed_by = user if getattr(user, "is_authenticated", False) else None
         request_obj.processed_at = timezone.now()
