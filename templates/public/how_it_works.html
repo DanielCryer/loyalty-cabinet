@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Как участвовать — {{ site.store_name }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <h1 class="h2 mb-2">Как участвовать</h1>
+    <p class="text-muted mb-4">От регистрации до первой награды — четыре шага.</p>
+    <div class="row g-3">
+        <div class="col-md-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="display-6 text-primary mb-2">1</div><h2 class="h5">Регистрация</h2><p class="text-muted small mb-0">Заполните форму, подтвердите согласие на обработку данных. Карта создаётся автоматически, приветственные баллы начисляются сразу.</p></div></div></div>
+        <div class="col-md-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="display-6 text-primary mb-2">2</div><h2 class="h5">Покупка</h2><p class="text-muted small mb-0">Назовите номер карты или покажите её на кассе. Менеджер внесёт покупку, баллы появятся в кабинете.</p></div></div></div>
+        <div class="col-md-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="display-6 text-primary mb-2">3</div><h2 class="h5">Накопление</h2><p class="text-muted small mb-0">Процент зависит от уровня. Сумма покупок за 12 месяцев пересчитывает уровень автоматически.</p></div></div></div>
+        <div class="col-md-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="display-6 text-primary mb-2">4</div><h2 class="h5">Награда</h2><p class="text-muted small mb-0">Выберите награду в каталоге и отправьте заявку. После одобрения баллы спишутся, а награду можно получить в магазине.</p></div></div></div>
+    </div>
+
+    <div class="card mt-4">
+        <div class="card-header">Правила начисления</div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th>Уровень</th><th>Сумма покупок за 12 месяцев</th><th>Начисление</th><th>Оплата баллами</th></tr></thead>
+                    <tbody>
+                    {% for level in levels %}
+                        <tr>
+                            <td><span class="badge-level" style="background: {{ level.color }}22; color: {{ level.color }}">{{ level.name }}</span></td>
+                            <td>от {{ level.min_spent|floatformat:0 }} ₽</td>
+                            <td>{{ level.accrual_percent }}%</td>
+                            <td>до {{ site.max_spend_percent }}% чека</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="4" class="text-muted">Уровни настраиваются администратором.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <p class="small text-muted mt-3 mb-0">1 балл = 1 ₽ при оплате награды. Баллы действуют 12 месяцев с момента начисления. Подробные условия — в <a href="{% url 'loyalty:faq' %}">FAQ</a>.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

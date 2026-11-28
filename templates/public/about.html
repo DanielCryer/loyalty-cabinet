@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}О программе — {{ site.store_name }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <h1 class="h2 mb-3">О программе лояльности</h1>
+            <p class="lead text-muted">Программа лояльности — это единая карта покупателя, которая превращает обычные покупки в накопления и привилегии.</p>
+            <p>Мы хотим, чтобы возвращаться в магазин было выгодно. Поэтому за каждую покупку участник получает баллы: их можно обменять на сертификаты, подарки и дополнительные услуги. Чем больше покупок — тем выше уровень и процент начисления.</p>
+            <h2 class="h4 mt-4">Принципы программы</h2>
+            <div class="row g-3 mt-1">
+                <div class="col-md-6"><div class="card h-100"><div class="card-body"><h3 class="h6">Прозрачность</h3><p class="text-muted small mb-0">Каждая операция видна в личном кабинете: дата, сумма, начисление и остаток.</p></div></div></div>
+                <div class="col-md-6"><div class="card h-100"><div class="card-body"><h3 class="h6">Простота</h3><p class="text-muted small mb-0">Одна карта, один кабинет, понятные правила начисления и списания.</p></div></div></div>
+                <div class="col-md-6"><div class="card h-100"><div class="card-body"><h3 class="h6">Честные уровни</h3><p class="text-muted small mb-0">Уровень определяется суммой покупок за последние 12 месяцев, а не разовым чеком.</p></div></div></div>
+                <div class="col-md-6"><div class="card h-100"><div class="card-body"><h3 class="h6">Полезные награды</h3><p class="text-muted small mb-0">В каталоге только то, что действительно нужно покупателю: скидки, мерч, услуги.</p></div></div></div>
+            </div>
+            <h2 class="h4 mt-4">Для кого программа</h2>
+            <p>Для постоянных покупателей магазина, которые хотят получать больше от привычных покупок. Участие бесплатное, специальные условия не нужны: достаточно зарегистрироваться и показать карту при покупке.</p>
+        </div>
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-body">
+                    <h2 class="h5">Коротко</h2>
+                    <ul class="list-clean">
+                        <li><i class="bi bi-check2-circle text-success"></i> Бесплатное участие</li>
+                        <li><i class="bi bi-check2-circle text-success"></i> Баллы за каждую покупку</li>
+                        <li><i class="bi bi-check2-circle text-success"></i> Три уровня привилегий</li>
+                        <li><i class="bi bi-check2-circle text-success"></i> Каталог наград</li>
+                        <li><i class="bi bi-check2-circle text-success"></i> История операций в кабинете</li>
+                    </ul>
+                    <a class="btn btn-brand w-100 mt-3" href="{% url 'loyalty:register' %}">Стать участником</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

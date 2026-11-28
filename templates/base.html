@@ -1,0 +1,102 @@
+{% load static loyalty_extras %}
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{{ site.store_name|default:"Программа лояльности" }}{% endblock %}</title>
+    <meta name="description" content="{% block description %}Программа лояльности: баллы за покупки, уровни и награды.{% endblock %}">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="{% static 'css/app.css' %}" rel="stylesheet">
+    {% if site.primary_color %}<style>:root{--brand: {{ site.primary_color }};}</style>{% endif %}
+</head>
+<body>
+<a class="visually-hidden-focusable" href="#main">Перейти к содержимому</a>
+<header class="site-header">
+    <nav class="navbar navbar-expand-lg navbar-dark" style="background: var(--brand);">
+        <div class="container">
+            <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'loyalty:home' %}">
+                {% if site.logo %}
+                    <img src="{{ site.logo.url }}" alt="{{ site.store_name }}" height="38">
+                {% else %}
+                    <span class="brand-mark">Л</span>
+                {% endif %}
+                <span>{{ site.store_name|default:"Лояльность" }}</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Меню">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="mainNav">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    {% for url_name, label in menu_items %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url url_name %}">{{ label }}</a>
+                        </li>
+                    {% endfor %}
+                </ul>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    {% if user.is_authenticated %}
+                        {% if user.role == 'participant' %}
+                            <a class="btn btn-sm btn-light" href="{% url 'loyalty:cabinet_dashboard' %}">
+                                <i class="bi bi-person-circle"></i> Кабинет
+                                {% if unread_notifications %}<span class="badge text-bg-danger">{{ unread_notifications }}</span>{% endif %}
+                            </a>
+                        {% else %}
+                            <a class="btn btn-sm btn-light" href="{% url 'loyalty:manage_dashboard' %}">
+                                <i class="bi bi-speedometer2"></i> Управление
+                            </a>
+                        {% endif %}
+                        <span class="text-white-50 small d-none d-xl-inline">{{ user.full_name }}</span>
+                        <a class="btn btn-sm btn-outline-light" href="{% url 'loyalty:logout' %}">Выйти</a>
+                    {% else %}
+                        <a class="btn btn-sm btn-outline-light" href="{% url 'loyalty:login' %}">Вход</a>
+                        <a class="btn btn-sm btn-light" href="{% url 'loyalty:register' %}">Регистрация</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </nav>
+</header>
+
+<main id="main" class="flex-grow-1">
+    <div class="container pt-3">
+        {% include "partials/breadcrumbs.html" %}
+        {% include "partials/messages.html" %}
+    </div>
+    {% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer mt-5">
+    <div class="container py-4">
+        <div class="row gy-3">
+            <div class="col-lg-5">
+                <div class="fw-bold fs-5">{{ site.store_name|default:"Лояльность" }}</div>
+                <div class="text-white-50">{{ site.slogan }}</div>
+                <div class="small text-white-50 mt-2">
+                    {{ site.address }}{% if site.work_hours %} · {{ site.work_hours }}{% endif %}
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="small text-white-50">
+                    {% if site.phone %}<div><i class="bi bi-telephone"></i> {{ site.phone }}</div>{% endif %}
+                    {% if site.email %}<div><i class="bi bi-envelope"></i> {{ site.email }}</div>{% endif %}
+                    <div class="mt-2">
+                        <a class="link-light" href="{% url 'loyalty:privacy' %}">Политика обработки данных</a> ·
+                        <a class="link-light" href="{% url 'loyalty:help' %}">Справка</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-3 text-lg-end">
+                <div class="small text-white-50">Автор работы</div>
+                <div class="fw-semibold">Андреенков Даниил Борисович</div>
+                <div class="small text-white-50 mt-2">© {% now "Y" %} Программа лояльности</div>
+            </div>
+        </div>
+    </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

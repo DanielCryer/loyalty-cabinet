@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Контакты — {{ site.store_name }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <h1 class="h2 mb-4">Контакты</h1>
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h2 class="h5">Магазин</h2>
+                    <ul class="list-clean">
+                        <li><i class="bi bi-geo-alt text-primary"></i> {{ site.address|default:"Адрес уточняется" }}</li>
+                        <li><i class="bi bi-clock text-primary"></i> {{ site.work_hours|default:"Часы работы уточняются" }}</li>
+                        <li><i class="bi bi-telephone text-primary"></i> {{ site.phone|default:"Телефон уточняется" }}</li>
+                        <li><i class="bi bi-envelope text-primary"></i> {{ site.email|default:"Email уточняется" }}</li>
+                    </ul>
+                    <p class="text-muted small mb-0">По вопросам программы лояльности пишите через форму обратной связи — так обращение попадёт в очередь менеджеру.</p>
+                    <a class="btn btn-brand mt-3" href="{% url 'loyalty:feedback' %}">Написать нам</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h2 class="h5">Как добраться</h2>
+                    <div class="bg-light rounded d-flex align-items-center justify-content-center" style="min-height: 260px;">
+                        <div class="text-center text-muted">
+                            <i class="bi bi-map fs-1"></i>
+                            <div class="mt-2">Схема проезда размещается здесь</div>
+                            <div class="small">Замените на карту при подключении картографического сервиса</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

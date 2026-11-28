@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Каталог наград — {{ site.store_name }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+        <div>
+            <h1 class="h2 mb-1">Каталог наград</h1>
+            <p class="text-muted mb-0">Обменивайте баллы на скидки, подарки и привилегии.</p>
+        </div>
+        <form class="row g-2" method="get">
+            <div class="col-auto">
+                <select class="form-select form-select-sm" name="category">
+                    <option value="">Все категории</option>
+                    {% for category in categories %}
+                        <option value="{{ category.slug }}" {% if active_category == category.slug %}selected{% endif %}>{{ category.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-auto"><input class="form-control form-control-sm" name="q" value="{{ query }}" placeholder="Поиск"></div>
+            <div class="col-auto"><button class="btn btn-sm btn-brand" type="submit">Найти</button></div>
+        </form>
+    </div>
+    <div class="row g-3">
+        {% for reward in rewards %}
+            <div class="col-sm-6 col-lg-4">
+                <div class="card reward-card">
+                    <div class="reward-thumb">
+                        {% if reward.image %}<img src="{{ reward.image.url }}" alt="{{ reward.name }}">{% else %}<i class="bi bi-gift"></i>{% endif %}
+                    </div>
+                    <div class="card-body d-flex flex-column">
+                        <div class="small text-muted mb-1">{{ reward.category.name }}</div>
+                        <h2 class="h6">{{ reward.name }}</h2>
+                        <p class="text-muted small flex-grow-1">{{ reward.description|truncatechars:120 }}</p>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="price">{{ reward.cost_points|intcomma }} баллов</span>
+                            <span class="small text-muted">остаток: {{ reward.stock }}</span>
+                        </div>
+                        {% if user.is_authenticated and user.role == 'participant' %}
+                            <a class="btn btn-brand btn-sm mt-3" href="{% url 'loyalty:cabinet_rewards' %}">Выбрать награду</a>
+                        {% elif not user.is_authenticated %}
+                            <a class="btn btn-outline-secondary btn-sm mt-3" href="{% url 'loyalty:login' %}?next={% url 'loyalty:rewards' %}">Войти и получить</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        {% empty %}
+            <div class="col-12"><div class="empty-state">По вашему запросу наград не найдено.</div></div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% load loyalty_extras %}
+{% block title %}Регистрация — {{ site.store_name }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <div class="card auth-card" style="max-width: 640px;">
+        <div class="card-body p-4">
+            <h1 class="h4 mb-3">Карта участника</h1>
+            <p class="text-muted small">Заполните данные — карта создастся автоматически, приветственные баллы начислятся сразу.</p>
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="{{ form.username.id_for_label }}">Логин</label>
+                        {{ form.username|add_class:"form-control" }}
+                        {% for error in form.username.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="{{ form.email.id_for_label }}">Email</label>
+                        {{ form.email|add_class:"form-control" }}
+                        {% for error in form.email.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="{{ form.last_name.id_for_label }}">Фамилия</label>
+                        {{ form.last_name|add_class:"form-control" }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="{{ form.first_name.id_for_label }}">Имя</label>
+                        {{ form.first_name|add_class:"form-control" }}
+                        {% for error in form.first_name.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="{{ form.phone.id_for_label }}">Телефон</label>
+                        {{ form.phone|add_class:"form-control" }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="{{ form.password1.id_for_label }}">Пароль</label>
+                        {{ form.password1|add_class:"form-control" }}
+                        {% for error in form.password1.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="{{ form.password2.id_for_label }}">Повторите пароль</label>
+                        {{ form.password2|add_class:"form-control" }}
+                        {% for error in form.password2.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check">
+                            {{ form.consent_pd|add_class:"form-check-input" }}
+                            <label class="form-check-label small" for="{{ form.consent_pd.id_for_label }}">
+                                Согласен на обработку персональных данных
+                            </label>
+                            {% for error in form.consent_pd.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                        </div>
+                    </div>
+                </div>
+                <button class="btn btn-brand w-100 mt-4" type="submit">Создать карту</button>
+            </form>
+            <p class="small text-muted mt-3 mb-0">Уже есть карта? <a href="{% url 'loyalty:login' %}">Войти</a>.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

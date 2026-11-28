@@ -1,0 +1,12 @@
+<nav aria-label="Хлебные крошки">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{% url 'loyalty:home' %}">Главная</a></li>
+        {% for title, url in crumbs %}
+            {% if url %}
+                <li class="breadcrumb-item"><a href="{{ url }}">{{ title }}</a></li>
+            {% else %}
+                <li class="breadcrumb-item active" aria-current="page">{{ title }}</li>
+            {% endif %}
+        {% endfor %}
+    </ol>
+</nav>

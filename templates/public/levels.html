@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Уровни — {{ site.store_name }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <h1 class="h2 mb-2">Уровни программы</h1>
+    <p class="text-muted mb-4">Уровень определяется суммой подтверждённых покупок за последние 12 месяцев и пересчитывается автоматически.</p>
+    <div class="row g-3">
+        {% for level in levels %}
+            <div class="col-md-4">
+                <div class="card h-100 level-card" style="border-top-color: {{ level.color }};">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <h2 class="h4 mb-1">{{ level.name }}</h2>
+                            <span class="badge-level">{{ level.accrual_percent }}%</span>
+                        </div>
+                        <div class="text-muted small mb-3">от {{ level.min_spent|floatformat:0 }} ₽ покупок</div>
+                        <p class="mb-2">{{ level.benefits|default:"Привилегии уровня"|linebreaksbr }}</p>
+                        <ul class="list-clean small">
+                            <li><i class="bi bi-arrow-repeat text-primary"></i> Начисление {{ level.accrual_percent }}% баллами</li>
+                            <li><i class="bi bi-tag text-primary"></i> Скидка уровня {{ level.discount_percent }}%</li>
+                            <li><i class="bi bi-gift text-primary"></i> Доступ к каталогу наград</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        {% empty %}
+            <div class="col-12"><div class="empty-state">Уровни ещё не настроены.</div></div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
