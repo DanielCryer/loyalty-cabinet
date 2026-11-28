@@ -1,0 +1,50 @@
+{% extends "cabinet/base_cabinet.html" %}
+{% block title %}Мои заявки — {{ site.store_name }}{% endblock %}
+{% block cabinet_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-1">Мои заявки</h1>
+        <p class="text-muted mb-0">Статусы заявок на награды и комментарии менеджера.</p>
+    </div>
+    <form class="row g-2" method="get">
+        <div class="col-auto">
+            <select class="form-select form-select-sm" name="status">
+                <option value="">Все статусы</option>
+                {% for value, label in statuses %}
+                    <option value="{{ value }}" {% if active_status == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-auto"><button class="btn btn-sm btn-brand" type="submit">Фильтр</button></div>
+    </form>
+</div>
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>Дата</th><th>Награда</th><th class="text-end">Баллы</th><th>Статус</th><th>Комментарий</th></tr></thead>
+                <tbody>
+                {% for req in page_obj %}
+                    <tr>
+                        <td class="small text-muted">{{ req.created_at|date:"d.m.Y H:i" }}</td>
+                        <td>{{ req.reward.name }}</td>
+                        <td class="text-end">{{ req.points_spent }}</td>
+                        <td>
+                            {% if req.status == 'new' %}<span class="badge text-bg-info">Новая</span>
+                            {% elif req.status == 'approved' %}<span class="badge text-bg-success">Одобрена</span>
+                            {% elif req.status == 'rejected' %}<span class="badge text-bg-danger">Отклонена</span>
+                            {% elif req.status == 'issued' %}<span class="badge text-bg-primary">Выдана</span>
+                            {% else %}<span class="badge text-bg-secondary">Отменена</span>{% endif %}
+                        </td>
+                        <td class="small">{{ req.manager_comment|default:"—" }}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5" class="text-center text-muted py-4">Заявок нет.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<div class="mt-4">{% include "partials/pagination.html" %}</div>
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "cabinet/base_cabinet.html" %}
+{% load loyalty_extras %}
+{% block title %}Поддержка — {{ site.store_name }}{% endblock %}
+{% block cabinet_content %}
+<h1 class="h3 mb-1">Поддержка</h1>
+<p class="text-muted mb-3">Опишите проблему или задайте вопрос по программе лояльности.</p>
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-body">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="{{ form.name.id_for_label }}">Имя</label>
+                            {{ form.name|add_class:"form-control" }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="{{ form.email.id_for_label }}">Email</label>
+                            {{ form.email|add_class:"form-control" }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="{{ form.phone.id_for_label }}">Телефон</label>
+                            {{ form.phone|add_class:"form-control" }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="{{ form.topic.id_for_label }}">Тема</label>
+                            {{ form.topic|add_class:"form-control" }}
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="{{ form.message.id_for_label }}">Сообщение</label>
+                            {{ form.message|add_class:"form-control" }}
+                        </div>
+                    </div>
+                    <button class="btn btn-brand mt-4" type="submit">Отправить</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-body small">
+                <div class="fw-semibold mb-2">Контакты магазина</div>
+                <div><i class="bi bi-telephone"></i> {{ site.phone|default:"—" }}</div>
+                <div><i class="bi bi-envelope"></i> {{ site.email|default:"—" }}</div>
+                <div><i class="bi bi-geo-alt"></i> {{ site.address|default:"—" }}</div>
+                <hr>
+                <div class="text-muted">Обращение попадёт менеджеру и появится в разделе «Обращения».</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "cabinet/base_cabinet.html" %}
+{% block title %}Уведомления — {{ site.store_name }}{% endblock %}
+{% block cabinet_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-1">Уведомления</h1>
+        <p class="text-muted mb-0">Начисления, заявки и ответы менеджера.</p>
+    </div>
+    <form method="post" action="{% url 'loyalty:cabinet_notifications_read' %}">
+        {% csrf_token %}
+        <button class="btn btn-sm btn-outline-secondary" type="submit">Отметить все прочитанными</button>
+    </form>
+</div>
+<div class="card">
+    <div class="card-body p-0">
+        <ul class="list-clean px-3">
+            {% for note in page_obj %}
+                <li class="d-flex gap-3 {% if not note.is_read %}bg-light{% endif %}">
+                    <div class="pt-1"><i class="bi bi-bell{% if not note.is_read %}-fill text-primary{% endif %}"></i></div>
+                    <div class="flex-grow-1">
+                        <div class="d-flex justify-content-between">
+                            <div class="fw-semibold">{{ note.title }}</div>
+                            <div class="small text-muted">{{ note.created_at|date:"d.m.Y H:i" }}</div>
+                        </div>
+                        <div class="small">{{ note.message }}</div>
+                        {% if note.link %}<a class="small" href="{{ note.link }}">Перейти</a>{% endif %}
+                    </div>
+                </li>
+            {% empty %}
+                <li class="text-muted py-4 text-center">Уведомлений нет.</li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+<div class="mt-4">{% include "partials/pagination.html" %}</div>
+{% endblock %}

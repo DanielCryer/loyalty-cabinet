@@ -1,0 +1,67 @@
+{% extends "cabinet/base_cabinet.html" %}
+{% load loyalty_extras %}
+{% block title %}Профиль — {{ site.store_name }}{% endblock %}
+{% block cabinet_content %}
+<h1 class="h3 mb-1">Профиль</h1>
+<p class="text-muted mb-3">Данные карты и контакты для связи.</p>
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data" novalidate>
+                    {% csrf_token %}
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="{{ form.last_name.id_for_label }}">Фамилия</label>
+                            {{ form.last_name|add_class:"form-control" }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="{{ form.first_name.id_for_label }}">Имя</label>
+                            {{ form.first_name|add_class:"form-control" }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="{{ form.email.id_for_label }}">Email</label>
+                            {{ form.email|add_class:"form-control" }}
+                            {% for error in form.email.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="{{ form.phone.id_for_label }}">Телефон</label>
+                            {{ form.phone|add_class:"form-control" }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="{{ form.birth_date.id_for_label }}">Дата рождения</label>
+                            {{ form.birth_date|add_class:"form-control" }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="{{ form.avatar.id_for_label }}">Аватар</label>
+                            {{ form.avatar|add_class:"form-control" }}
+                        </div>
+                    </div>
+                    <button class="btn btn-brand mt-4" type="submit">Сохранить</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="text-muted small">Карта участника</div>
+                <div class="fs-4 fw-bold">{{ profile.card_number }}</div>
+                <div class="text-muted small mt-2">Уровень: {{ profile.level.name|default:"—" }}</div>
+                <div class="text-muted small">Баланс: {{ profile.points_balance }} баллов</div>
+                <div class="d-grid gap-2 mt-3">
+                    <a class="btn btn-outline-secondary btn-sm" href="{% url 'loyalty:cabinet_export_points' %}"><i class="bi bi-file-earmark-excel"></i> Справка о баллах</a>
+                    <a class="btn btn-outline-secondary btn-sm" href="{% url 'loyalty:cabinet_export_certificate' %}"><i class="bi bi-file-earmark-word"></i> Сертификат</a>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-body small text-muted">
+                <div class="fw-semibold text-dark mb-1">Безопасность</div>
+                <p class="mb-1">Пароль можно сменить через администратора программы.</p>
+                <p class="mb-0">Данные используются только для программы лояльности.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

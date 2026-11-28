@@ -1,0 +1,56 @@
+{% extends "cabinet/base_cabinet.html" %}
+{% load humanize %}
+{% block title %}Каталог наград — {{ site.store_name }}{% endblock %}
+{% block cabinet_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-1">Каталог наград</h1>
+        <p class="text-muted mb-0">Ваш баланс: <strong>{{ profile.points_balance|intcomma }} баллов</strong></p>
+    </div>
+    <form class="row g-2" method="get">
+        <div class="col-auto">
+            <select class="form-select form-select-sm" name="category">
+                <option value="">Все категории</option>
+                {% for category in categories %}
+                    <option value="{{ category.slug }}" {% if active_category == category.slug %}selected{% endif %}>{{ category.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-auto"><input class="form-control form-control-sm" name="q" value="{{ query }}" placeholder="Поиск"></div>
+        <div class="col-auto"><button class="btn btn-sm btn-brand" type="submit">Найти</button></div>
+    </form>
+</div>
+<div class="row g-3">
+    {% for reward in rewards %}
+        <div class="col-md-6 col-xl-4">
+            <div class="card reward-card">
+                <div class="reward-thumb">
+                    {% if reward.image %}<img src="{{ reward.image.url }}" alt="{{ reward.name }}">{% else %}<i class="bi bi-gift"></i>{% endif %}
+                </div>
+                <div class="card-body d-flex flex-column">
+                    <div class="small text-muted mb-1">{{ reward.category.name }}</div>
+                    <h2 class="h6">{{ reward.name }}</h2>
+                    <p class="small text-muted flex-grow-1">{{ reward.description|truncatechars:110 }}</p>
+                    <div class="d-flex justify-content-between small mb-2">
+                        <span class="price">{{ reward.cost_points|intcomma }} баллов</span>
+                        <span class="text-muted">остаток: {{ reward.stock }}</span>
+                    </div>
+                    {% if profile.points_balance >= reward.cost_points and reward.stock > 0 %}
+                        <form method="post" action="{% url 'loyalty:cabinet_request_reward' reward.pk %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="comment" value="">
+                            <button class="btn btn-brand btn-sm w-100" type="submit">Запросить награду</button>
+                        </form>
+                    {% elif reward.stock <= 0 %}
+                        <button class="btn btn-secondary btn-sm w-100" disabled>Закончилась</button>
+                    {% else %}
+                        <button class="btn btn-outline-secondary btn-sm w-100" disabled>Недостаточно баллов</button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    {% empty %}
+        <div class="col-12"><div class="empty-state">Наград не найдено.</div></div>
+    {% endfor %}
+</div>
+{% endblock %}

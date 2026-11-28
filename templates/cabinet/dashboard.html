@@ -1,0 +1,110 @@
+{% extends "cabinet/base_cabinet.html" %}
+{% load humanize %}
+{% block title %}Личный кабинет — {{ site.store_name }}{% endblock %}
+{% block cabinet_content %}
+<div class="row g-3">
+    <div class="col-md-7">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="text-muted small">Баланс баллов</div>
+                        <div class="points">{{ profile.points_balance|intcomma }}</div>
+                        <div class="small text-muted">1 балл = 1 ₽ при оплате награды</div>
+                    </div>
+                    <span class="badge-level">{{ profile.level.name|default:"—" }}</span>
+                </div>
+                <hr>
+                <div class="d-flex justify-content-between small mb-1">
+                    <span>До уровня «{{ profile.next_level.name|default:"максимум" }}»</span>
+                    <span>{{ profile.level_progress }}%</span>
+                </div>
+                <div class="progress" style="height: 8px;">
+                    <div class="progress-bar" style="width: {{ profile.level_progress }}%; background: var(--brand);"></div>
+                </div>
+                <div class="small text-muted mt-2">
+                    Накоплено покупок: {{ profile.total_spent|floatformat:0|intcomma }} ₽ за 12 месяцев.
+                    {% if profile.next_level %}Следующий уровень — от {{ profile.next_level.min_spent|floatformat:0 }} ₽.{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-5">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="text-muted small mb-2">Быстрые действия</div>
+                <div class="d-grid gap-2">
+                    <a class="btn btn-brand" href="{% url 'loyalty:cabinet_rewards' %}"><i class="bi bi-gift"></i> Выбрать награду</a>
+                    <a class="btn btn-outline-secondary" href="{% url 'loyalty:cabinet_export_points' %}"><i class="bi bi-file-earmark-excel"></i> Справка о баллах</a>
+                    <a class="btn btn-outline-secondary" href="{% url 'loyalty:cabinet_export_certificate' %}"><i class="bi bi-file-earmark-word"></i> Сертификат участника</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mt-1">
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Последние операции</span>
+                <a class="small" href="{% url 'loyalty:cabinet_history' %}">Вся история</a>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead><tr><th>Дата</th><th>Операция</th><th class="text-end">Баллы</th><th class="text-end">Баланс</th></tr></thead>
+                        <tbody>
+                        {% for tx in transactions %}
+                            <tr>
+                                <td class="small text-muted">{{ tx.created_at|date:"d.m.Y H:i" }}</td>
+                                <td>{{ tx.get_type_display }}<div class="small text-muted">{{ tx.reason|truncatechars:38 }}</div></td>
+                                <td class="text-end {% if tx.points >= 0 %}text-success{% else %}text-danger{% endif %}">{{ tx.points|stringformat:"+d" }}</td>
+                                <td class="text-end">{{ tx.balance_after }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="4" class="text-muted text-center py-4">Операций пока нет.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Мои заявки</span>
+                <a class="small" href="{% url 'loyalty:cabinet_requests' %}">Все</a>
+            </div>
+            <div class="card-body">
+                {% for req in requests %}
+                    <div class="d-flex justify-content-between align-items-center py-1">
+                        <div>
+                            <div class="fw-semibold">{{ req.reward.name }}</div>
+                            <div class="small text-muted">{{ req.created_at|date:"d.m.Y" }}</div>
+                        </div>
+                        <span class="badge text-bg-light">{{ req.get_status_display }}</span>
+                    </div>
+                {% empty %}
+                    <div class="text-muted small">Заявок пока нет.</div>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header">Доступные награды</div>
+            <div class="card-body">
+                {% for reward in rewards %}
+                    <div class="d-flex justify-content-between align-items-center py-1">
+                        <span class="small">{{ reward.name }}</span>
+                        <span class="small fw-semibold">{{ reward.cost_points }} б.</span>
+                    </div>
+                {% empty %}
+                    <div class="text-muted small">Каталог пуст.</div>
+                {% endfor %}
+                <a class="btn btn-sm btn-outline-secondary w-100 mt-2" href="{% url 'loyalty:cabinet_rewards' %}">Открыть каталог</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
