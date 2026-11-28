@@ -1,0 +1,80 @@
+{% extends "management/base_manage.html" %}
+{% load humanize %}
+{% block title %}Обзор — управление{% endblock %}
+{% block manage_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-1">Обзор программы</h1>
+        <p class="text-muted mb-0">Ключевые показатели и последние события.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-sm btn-brand" href="{% url 'loyalty:manage_purchase_create' %}"><i class="bi bi-plus-lg"></i> Покупка</a>
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'loyalty:manage_requests' %}">Заявки</a>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-sm-6 col-xl-3"><div class="card kpi h-100"><div class="card-body"><div class="text-muted small">Участники</div><div class="fs-3 fw-bold">{{ participants_count|intcomma }}</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="card kpi h-100"><div class="card-body"><div class="text-muted small">Покупки</div><div class="fs-3 fw-bold">{{ purchases_count|intcomma }}</div><div class="small text-muted">{{ purchases_amount|floatformat:0|intcomma }} ₽</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="card kpi h-100"><div class="card-body"><div class="text-muted small">Начислено баллов</div><div class="fs-3 fw-bold">{{ points_issued|intcomma }}</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="card kpi h-100"><div class="card-body"><div class="text-muted small">Новые заявки</div><div class="fs-3 fw-bold">{{ new_requests }}</div><div class="small text-muted">обращений: {{ new_feedback }}</div></div></div></div>
+</div>
+
+<div class="row g-3 mt-1">
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header">Сумма покупок по месяцам</div>
+            <div class="card-body">
+                <div class="chart">
+                    {% for month in months %}
+                        <div class="bar" style="height: {{ month.height }}%;"><span>{{ month.label }}</span></div>
+                    {% endfor %}
+                </div>
+                <div class="mt-4 small text-muted">Высота столбца — сумма подтверждённых покупок за месяц.</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between"><span>Последние заявки</span><a class="small" href="{% url 'loyalty:manage_requests' %}">Все</a></div>
+            <div class="card-body">
+                {% for req in recent_requests %}
+                    <div class="d-flex justify-content-between align-items-center py-1 border-bottom">
+                        <div>
+                            <div class="small fw-semibold">{{ req.participant.user.full_name }}</div>
+                            <div class="small text-muted">{{ req.reward.name }}</div>
+                        </div>
+                        <span class="badge text-bg-light">{{ req.get_status_display }}</span>
+                    </div>
+                {% empty %}
+                    <div class="text-muted small">Заявок нет.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-header d-flex justify-content-between"><span>Последние покупки</span><a class="small" href="{% url 'loyalty:manage_purchases' %}">Все</a></div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>Дата</th><th>Чек</th><th>Участник</th><th class="text-end">Сумма</th><th class="text-end">Баллы</th></tr></thead>
+                <tbody>
+                {% for purchase in recent_purchases %}
+                    <tr>
+                        <td class="small text-muted">{{ purchase.purchased_at|date:"d.m.Y H:i" }}</td>
+                        <td>{{ purchase.receipt_number }}</td>
+                        <td>{{ purchase.participant.user.full_name }}</td>
+                        <td class="text-end">{{ purchase.amount|floatformat:2 }} ₽</td>
+                        <td class="text-end">{{ purchase.points_accrued }}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5" class="text-center text-muted py-4">Покупок пока нет.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

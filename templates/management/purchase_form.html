@@ -1,0 +1,16 @@
+{% extends "management/base_manage.html" %}
+{% block title %}Новая покупка — управление{% endblock %}
+{% block manage_content %}
+<h1 class="h3 mb-3">Новая покупка</h1>
+<div class="card">
+    <div class="card-body">
+        <p class="text-muted small">Баллы начисляются автоматически по проценту текущего уровня участника. Номер чека должен быть уникальным.</p>
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {% include "partials/form_fields.html" %}
+            <button class="btn btn-brand" type="submit">Сохранить и начислить</button>
+            <a class="btn btn-outline-secondary" href="{% url 'loyalty:manage_purchases' %}">Отмена</a>
+        </form>
+    </div>
+</div>
+{% endblock %}

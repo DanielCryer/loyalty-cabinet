@@ -1,0 +1,36 @@
+{% extends "management/base_manage.html" %}
+{% load humanize %}
+{% block title %}Отчёты — управление{% endblock %}
+{% block manage_content %}
+<h1 class="h3 mb-1">Отчёты</h1>
+<p class="text-muted mb-3">Выгрузка данных программы в XLSX.</p>
+<div class="row g-3">
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">Участники</div><div class="fs-3 fw-bold">{{ participants_count|intcomma }}</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">Покупки</div><div class="fs-3 fw-bold">{{ purchases_count|intcomma }}</div><div class="small text-muted">{{ purchases_amount|floatformat:0|intcomma }} ₽</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">Баллы</div><div class="fs-3 fw-bold">{{ points_issued|intcomma }}</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">Заявки</div><div class="fs-3 fw-bold">{{ requests_count|intcomma }}</div></div></div></div>
+</div>
+<div class="row g-3 mt-1">
+    <div class="col-md-4">
+        <div class="card h-100"><div class="card-body">
+            <h2 class="h5">Реестр покупок</h2>
+            <p class="text-muted small">Все покупки с суммами, баллами и статусами.</p>
+            <a class="btn btn-brand btn-sm" href="{% url 'loyalty:manage_export_purchases' %}"><i class="bi bi-file-earmark-excel"></i> Скачать XLSX</a>
+        </div></div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100"><div class="card-body">
+            <h2 class="h5">Реестр заявок</h2>
+            <p class="text-muted small">Заявки на награды, статусы и комментарии менеджера.</p>
+            <a class="btn btn-brand btn-sm" href="{% url 'loyalty:manage_export_requests' %}"><i class="bi bi-file-earmark-excel"></i> Скачать XLSX</a>
+        </div></div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100"><div class="card-body">
+            <h2 class="h5">Сводный отчёт</h2>
+            <p class="text-muted small">Ключевые показатели программы одним файлом.</p>
+            <a class="btn btn-brand btn-sm" href="{% url 'loyalty:manage_export_summary' %}"><i class="bi bi-file-earmark-excel"></i> Скачать XLSX</a>
+        </div></div>
+    </div>
+</div>
+{% endblock %}

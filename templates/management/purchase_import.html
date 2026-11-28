@@ -1,0 +1,50 @@
+{% extends "management/base_manage.html" %}
+{% block title %}Импорт покупок — управление{% endblock %}
+{% block manage_content %}
+<h1 class="h3 mb-3">Импорт покупок из CSV</h1>
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-body">
+                <p class="small text-muted">Колонки: <code>receipt_number</code>, <code>card_number</code>, <code>amount</code>, <code>purchased_at</code> (необязательно), <code>comment</code> (необязательно). Разделитель — запятая, кодировка UTF-8.</p>
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    {% include "partials/form_fields.html" %}
+                    <button class="btn btn-brand" type="submit">Загрузить</button>
+                    <a class="btn btn-outline-secondary" href="{% url 'loyalty:manage_purchases' %}">К списку</a>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-body">
+                <div class="fw-semibold mb-2">Пример файла</div>
+                <pre class="bg-light p-3 rounded small mb-0">receipt_number,card_number,amount,purchased_at,comment
+1001,LP-000001,2450.00,2026-12-01T12:30,Покупка в магазине
+1002,LP-000002,890.50,,</pre>
+            </div>
+        </div>
+    </div>
+</div>
+{% if result %}
+    <div class="card mt-3">
+        <div class="card-header">Результат импорта</div>
+        <div class="card-body">
+            <p class="mb-2">Создано покупок: <strong>{{ result.created }}</strong>, ошибок: <strong>{{ result.errors|length }}</strong>.</p>
+            {% if result.errors %}
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead><tr><th>Строка</th><th>Ошибка</th></tr></thead>
+                        <tbody>
+                        {% for line, error in result.errors %}
+                            <tr><td>{{ line }}</td><td>{{ error }}</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+{% endif %}
+{% endblock %}

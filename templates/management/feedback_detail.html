@@ -1,0 +1,34 @@
+{% extends "management/base_manage.html" %}
+{% block title %}Обращение — управление{% endblock %}
+{% block manage_content %}
+<h1 class="h3 mb-3">Обращение №{{ object.pk }}</h1>
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-body">
+                <div class="text-muted small">От</div>
+                <div class="fw-semibold">{{ object.name }}</div>
+                <div class="small text-muted">{{ object.email }}{% if object.phone %} · {{ object.phone }}{% endif %}</div>
+                <hr>
+                <div class="text-muted small">Тема</div>
+                <div class="fw-semibold mb-2">{{ object.topic }}</div>
+                <div class="text-muted small">Сообщение</div>
+                <p>{{ object.message|linebreaksbr }}</p>
+                <div class="small text-muted">Создано: {{ object.created_at|date:"d.m.Y H:i" }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    {% include "partials/form_fields.html" %}
+                    <button class="btn btn-brand" type="submit">Сохранить</button>
+                    <a class="btn btn-outline-secondary" href="{% url 'loyalty:manage_feedback' %}">К списку</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

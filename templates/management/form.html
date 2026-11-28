@@ -1,0 +1,18 @@
+{% extends "management/base_manage.html" %}
+{% block title %}{{ title }} — управление{% endblock %}
+{% block manage_content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">{{ title }}</h1>
+    <a class="btn btn-outline-secondary btn-sm" href="javascript:history.back()">Назад</a>
+</div>
+<div class="card">
+    <div class="card-body">
+        <form method="post" enctype="multipart/form-data" novalidate>
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+            {% include "partials/form_fields.html" %}
+            <button class="btn btn-brand" type="submit">Сохранить</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

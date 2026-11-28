@@ -1,0 +1,49 @@
+{% extends "management/base_manage.html" %}
+{% block title %}Настройки — управление{% endblock %}
+{% block manage_content %}
+<h1 class="h3 mb-1">Настройки программы</h1>
+<p class="text-muted mb-3">Доступны только администратору. Изменения сразу применяются на сайте.</p>
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header">Магазин и правила</div>
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data" novalidate>
+                    {% csrf_token %}
+                    {% include "partials/form_fields.html" %}
+                    <button class="btn btn-brand" type="submit">Сохранить</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center"><span>Уровни</span><a class="btn btn-sm btn-brand" href="{% url 'loyalty:manage_level_create' %}">Добавить</a></div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead><tr><th>Название</th><th class="text-end">Порог</th><th class="text-end">%</th><th></th></tr></thead>
+                        <tbody>
+                        {% for level in levels %}
+                            <tr>
+                                <td>{{ level.name }}</td>
+                                <td class="text-end">{{ level.min_spent|floatformat:0 }} ₽</td>
+                                <td class="text-end">{{ level.accrual_percent }}</td>
+                                <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'loyalty:manage_level_edit' level.pk %}">Изменить</a></td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="4" class="text-muted text-center py-3">Уровней нет.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="card mt-3">
+            <div class="card-body small text-muted">
+                Порог уровня считается по сумме подтверждённых покупок за последние 12 месяцев. Процент начисления применяется к сумме покупки: 1000 ₽ × 5% = 50 баллов.
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

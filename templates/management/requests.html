@@ -1,0 +1,81 @@
+{% extends "management/base_manage.html" %}
+{% load humanize %}
+{% block title %}Заявки — управление{% endblock %}
+{% block manage_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-1">Заявки на награды</h1>
+        <p class="text-muted mb-0">Одобряйте, отклоняйте и выдавайте награды. Баллы списываются при одобрении.</p>
+    </div>
+    <form class="row g-2" method="get">
+        <div class="col-auto">
+            <select class="form-select form-select-sm" name="status">
+                <option value="">Все статусы</option>
+                {% for value, label in statuses %}
+                    <option value="{{ value }}" {% if active_status == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-auto"><button class="btn btn-sm btn-brand" type="submit">Фильтр</button></div>
+    </form>
+</div>
+
+<form method="post" action="{% url 'loyalty:manage_requests_bulk' %}">
+    {% csrf_token %}
+    <div class="card">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <select class="form-select form-select-sm" name="action" style="width: auto;">
+                    <option value="approve">Одобрить выбранные</option>
+                    <option value="reject">Отклонить выбранные</option>
+                    <option value="issue">Выдать выбранные</option>
+                    <option value="cancel">Отменить выбранные</option>
+                </select>
+                <button class="btn btn-sm btn-brand" type="submit">Применить</button>
+            </div>
+            <span class="small text-muted">Массовые действия обрабатывают только заявки в подходящем статусе.</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th><input class="form-check-input" type="checkbox" onclick="document.querySelectorAll('.row-check').forEach(c=>c.checked=this.checked)"></th><th>Дата</th><th>Участник</th><th>Награда</th><th class="text-end">Баллы</th><th>Статус</th><th>Действия</th></tr></thead>
+                    <tbody>
+                    {% for req in page_obj %}
+                        <tr>
+                            <td><input class="form-check-input row-check" type="checkbox" name="selected" value="{{ req.pk }}"></td>
+                            <td class="small text-muted">{{ req.created_at|date:"d.m.Y H:i" }}</td>
+                            <td><div class="fw-semibold">{{ req.participant.user.full_name }}</div><div class="small text-muted">{{ req.participant.card_number }}</div></td>
+                            <td>{{ req.reward.name }}</td>
+                            <td class="text-end">{{ req.points_spent|intcomma }}</td>
+                            <td>
+                                {% if req.status == 'new' %}<span class="badge text-bg-info">Новая</span>
+                                {% elif req.status == 'approved' %}<span class="badge text-bg-success">Одобрена</span>
+                                {% elif req.status == 'rejected' %}<span class="badge text-bg-danger">Отклонена</span>
+                                {% elif req.status == 'issued' %}<span class="badge text-bg-primary">Выдана</span>
+                                {% else %}<span class="badge text-bg-secondary">Отменена</span>{% endif %}
+                            </td>
+                            <td>
+                                <div class="d-flex flex-wrap gap-1">
+                                    {% if req.status == 'new' %}
+                                        <button class="btn btn-sm btn-outline-success" type="submit" formaction="{% url 'loyalty:manage_request_action' req.pk 'approve' %}">Одобрить</button>
+                                        <button class="btn btn-sm btn-outline-danger" type="submit" formaction="{% url 'loyalty:manage_request_action' req.pk 'reject' %}">Отклонить</button>
+                                    {% elif req.status == 'approved' %}
+                                        <button class="btn btn-sm btn-outline-primary" type="submit" formaction="{% url 'loyalty:manage_request_action' req.pk 'issue' %}">Выдать</button>
+                                        <button class="btn btn-sm btn-outline-secondary" type="submit" formaction="{% url 'loyalty:manage_request_action' req.pk 'cancel' %}">Отменить</button>
+                                    {% else %}
+                                        <span class="small text-muted">—</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="7" class="text-center text-muted py-4">Заявок нет.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</form>
+<div class="mt-4">{% include "partials/pagination.html" %}</div>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-4">
+    <div class="row g-4">
+        <div class="col-lg-3">
+            <div class="sidebar">
+                <div class="pb-3 border-bottom">
+                    <div class="text-muted small">Панель управления</div>
+                    <div class="fw-semibold">{{ user.full_name }}</div>
+                    <span class="badge text-bg-light">{{ user.get_role_display }}</span>
+                </div>
+                <nav class="nav flex-column mt-3">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'manage_dashboard' %}active{% endif %}" href="{% url 'loyalty:manage_dashboard' %}"><i class="bi bi-speedometer2"></i> Обзор</a>
+                    <a class="nav-link {% if request.resolver_match.url_name == 'manage_participants' or request.resolver_match.url_name == 'manage_participant' %}active{% endif %}" href="{% url 'loyalty:manage_participants' %}"><i class="bi bi-people"></i> Участники</a>
+                    <a class="nav-link {% if 'manage_purchase' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'loyalty:manage_purchases' %}"><i class="bi bi-receipt"></i> Покупки</a>
+                    <a class="nav-link {% if 'manage_reward' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'loyalty:manage_rewards' %}"><i class="bi bi-gift"></i> Награды</a>
+                    <a class="nav-link {% if 'manage_request' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'loyalty:manage_requests' %}"><i class="bi bi-card-checklist"></i> Заявки</a>
+                    <a class="nav-link {% if 'manage_content' in request.resolver_match.url_name or 'manage_news' in request.resolver_match.url_name or 'manage_faq' in request.resolver_match.url_name or 'manage_promotion' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'loyalty:manage_content' %}"><i class="bi bi-file-text"></i> Контент</a>
+                    <a class="nav-link {% if 'manage_feedback' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'loyalty:manage_feedback' %}"><i class="bi bi-chat-dots"></i> Обращения</a>
+                    <a class="nav-link {% if 'manage_report' in request.resolver_match.url_name or 'manage_export' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'loyalty:manage_reports' %}"><i class="bi bi-bar-chart"></i> Отчёты</a>
+                    {% if is_admin %}
+                        <a class="nav-link {% if 'manage_settings' in request.resolver_match.url_name or 'manage_level' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'loyalty:manage_settings' %}"><i class="bi bi-gear"></i> Настройки</a>
+                    {% endif %}
+                </nav>
+            </div>
+        </div>
+        <div class="col-lg-9">
+            {% block manage_content %}{% endblock %}
+        </div>
+    </div>
+</div>
+{% endblock %}

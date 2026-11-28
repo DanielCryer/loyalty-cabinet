@@ -1,0 +1,63 @@
+{% extends "management/base_manage.html" %}
+{% load humanize %}
+{% block title %}Покупки — управление{% endblock %}
+{% block manage_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-1">Покупки</h1>
+        <p class="text-muted mb-0">Ручной ввод и импорт чеков.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-sm btn-brand" href="{% url 'loyalty:manage_purchase_create' %}"><i class="bi bi-plus-lg"></i> Новая покупка</a>
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'loyalty:manage_purchase_import' %}"><i class="bi bi-upload"></i> Импорт CSV</a>
+    </div>
+</div>
+<div class="card mb-3">
+    <div class="card-body">
+        <form class="row g-2" method="get">
+            <div class="col-md-4"><input class="form-control form-control-sm" name="q" value="{{ query }}" placeholder="Чек, фамилия или карта"></div>
+            <div class="col-md-3">
+                <select class="form-select form-select-sm" name="status">
+                    <option value="">Все статусы</option>
+                    {% for value, label in statuses %}
+                        <option value="{{ value }}" {% if active_status == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2"><button class="btn btn-sm btn-brand w-100" type="submit">Найти</button></div>
+        </form>
+    </div>
+</div>
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>Дата</th><th>Чек</th><th>Участник</th><th class="text-end">Сумма</th><th class="text-end">Баллы</th><th>Статус</th><th></th></tr></thead>
+                <tbody>
+                {% for purchase in page_obj %}
+                    <tr>
+                        <td class="small text-muted">{{ purchase.purchased_at|date:"d.m.Y H:i" }}</td>
+                        <td>{{ purchase.receipt_number }}</td>
+                        <td>{{ purchase.participant.user.full_name }}<div class="small text-muted">{{ purchase.participant.card_number }}</div></td>
+                        <td class="text-end">{{ purchase.amount|floatformat:2 }} ₽</td>
+                        <td class="text-end">{{ purchase.points_accrued }}</td>
+                        <td>{% if purchase.status == 'confirmed' %}<span class="badge text-bg-success">Подтверждена</span>{% else %}<span class="badge text-bg-secondary">Отменена</span>{% endif %}</td>
+                        <td class="text-end">
+                            {% if purchase.status == 'confirmed' %}
+                                <form method="post" action="{% url 'loyalty:manage_purchase_cancel' purchase.pk %}" onsubmit="return confirm('Отменить покупку и сторнировать баллы?');">
+                                    {% csrf_token %}
+                                    <button class="btn btn-sm btn-outline-danger" type="submit">Отменить</button>
+                                </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="7" class="text-center text-muted py-4">Покупок не найдено.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<div class="mt-4">{% include "partials/pagination.html" %}</div>
+{% endblock %}

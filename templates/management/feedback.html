@@ -1,0 +1,49 @@
+{% extends "management/base_manage.html" %}
+{% block title %}Обращения — управление{% endblock %}
+{% block manage_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-1">Обращения</h1>
+        <p class="text-muted mb-0">Вопросы с сайта и из личного кабинета.</p>
+    </div>
+    <form class="row g-2" method="get">
+        <div class="col-auto">
+            <select class="form-select form-select-sm" name="status">
+                <option value="">Все статусы</option>
+                {% for value, label in statuses %}
+                    <option value="{{ value }}" {% if active_status == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-auto"><button class="btn btn-sm btn-brand" type="submit">Фильтр</button></div>
+    </form>
+</div>
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>Дата</th><th>Имя</th><th>Тема</th><th>Email</th><th>Статус</th><th></th></tr></thead>
+                <tbody>
+                {% for item in page_obj %}
+                    <tr>
+                        <td class="small text-muted">{{ item.created_at|date:"d.m.Y H:i" }}</td>
+                        <td>{{ item.name }}</td>
+                        <td>{{ item.topic }}</td>
+                        <td class="small">{{ item.email }}</td>
+                        <td>
+                            {% if item.status == 'new' %}<span class="badge text-bg-info">Новое</span>
+                            {% elif item.status == 'in_progress' %}<span class="badge text-bg-warning">В работе</span>
+                            {% else %}<span class="badge text-bg-secondary">Закрыто</span>{% endif %}
+                        </td>
+                        <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'loyalty:manage_feedback_detail' item.pk %}">Открыть</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="6" class="text-center text-muted py-4">Обращений нет.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<div class="mt-4">{% include "partials/pagination.html" %}</div>
+{% endblock %}

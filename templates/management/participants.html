@@ -1,0 +1,50 @@
+{% extends "management/base_manage.html" %}
+{% load humanize %}
+{% block title %}Участники — управление{% endblock %}
+{% block manage_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-1">Участники</h1>
+        <p class="text-muted mb-0">Поиск по имени, email или номеру карты.</p>
+    </div>
+    <form class="row g-2" method="get">
+        <div class="col-auto"><input class="form-control form-control-sm" name="q" value="{{ query }}" placeholder="Поиск"></div>
+        <div class="col-auto">
+            <select class="form-select form-select-sm" name="level">
+                <option value="">Все уровни</option>
+                {% for level in levels %}
+                    <option value="{{ level.pk }}" {% if active_level == level.pk|stringformat:"s" %}selected{% endif %}>{{ level.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-auto"><button class="btn btn-sm btn-brand" type="submit">Найти</button></div>
+    </form>
+</div>
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>Карта</th><th>Участник</th><th>Уровень</th><th class="text-end">Баллы</th><th class="text-end">Покупки</th><th></th></tr></thead>
+                <tbody>
+                {% for profile in page_obj %}
+                    <tr>
+                        <td class="small">{{ profile.card_number }}</td>
+                        <td>
+                            <div class="fw-semibold">{{ profile.user.full_name }}</div>
+                            <div class="small text-muted">{{ profile.user.email }}</div>
+                        </td>
+                        <td><span class="badge text-bg-light">{{ profile.level.name|default:"—" }}</span></td>
+                        <td class="text-end">{{ profile.points_balance|intcomma }}</td>
+                        <td class="text-end">{{ profile.total_spent|floatformat:0|intcomma }} ₽</td>
+                        <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'loyalty:manage_participant' profile.pk %}">Открыть</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="6" class="text-center text-muted py-4">Участников не найдено.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<div class="mt-4">{% include "partials/pagination.html" %}</div>
+{% endblock %}

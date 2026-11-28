@@ -1,0 +1,57 @@
+{% extends "management/base_manage.html" %}
+{% block title %}Контент — управление{% endblock %}
+{% block manage_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-1">Контент сайта</h1>
+        <p class="text-muted mb-0">Новости, вопросы FAQ и акции.</p>
+    </div>
+</div>
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center"><span>Новости</span><a class="btn btn-sm btn-brand" href="{% url 'loyalty:manage_news_create' %}">Добавить</a></div>
+            <div class="card-body">
+                <ul class="list-clean">
+                    {% for item in news %}
+                        <li class="d-flex justify-content-between align-items-start gap-2">
+                            <div><div class="fw-semibold">{{ item.title }}</div><div class="small text-muted">{{ item.published_at|date:"d.m.Y" }}{% if not item.is_published %} · черновик{% endif %}</div></div>
+                            <a class="btn btn-sm btn-outline-secondary" href="{% url 'loyalty:manage_news_edit' item.pk %}">Изменить</a>
+                        </li>
+                    {% empty %}<li class="text-muted small">Новостей нет.</li>{% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center"><span>FAQ</span><a class="btn btn-sm btn-brand" href="{% url 'loyalty:manage_faq_create' %}">Добавить</a></div>
+            <div class="card-body">
+                <ul class="list-clean">
+                    {% for item in faq %}
+                        <li class="d-flex justify-content-between align-items-start gap-2">
+                            <div><div class="fw-semibold">{{ item.question|truncatechars:60 }}</div><div class="small text-muted">порядок {{ item.order }}</div></div>
+                            <a class="btn btn-sm btn-outline-secondary" href="{% url 'loyalty:manage_faq_edit' item.pk %}">Изменить</a>
+                        </li>
+                    {% empty %}<li class="text-muted small">Вопросов нет.</li>{% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center"><span>Акции</span><a class="btn btn-sm btn-brand" href="{% url 'loyalty:manage_promotion_create' %}">Добавить</a></div>
+            <div class="card-body">
+                <ul class="list-clean">
+                    {% for item in promotions %}
+                        <li class="d-flex justify-content-between align-items-start gap-2">
+                            <div><div class="fw-semibold">{{ item.title }}</div><div class="small text-muted">{{ item.starts_at|date:"d.m.Y" }}{% if not item.is_active %} · выключена{% endif %}</div></div>
+                            <a class="btn btn-sm btn-outline-secondary" href="{% url 'loyalty:manage_promotion_edit' item.pk %}">Изменить</a>
+                        </li>
+                    {% empty %}<li class="text-muted small">Акций нет.</li>{% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
