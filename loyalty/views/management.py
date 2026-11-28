@@ -179,11 +179,11 @@ def purchase_create(request):
         try:
             from ..services import accrue_for_purchase
 
-            accrue_for_purchase(purchase, request.user)
+            points = accrue_for_purchase(purchase, request.user)
         except ValidationError as exc:
             messages.error(request, exc.messages[0])
         else:
-            messages.success(request, f"Покупка сохранена, начислено {purchase.points_accrued} баллов.")
+            messages.success(request, f"Покупка сохранена, начислено {points} баллов.")
             return redirect("loyalty:manage_purchases")
     return render(
         request,
