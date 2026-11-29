@@ -28,6 +28,28 @@ body {
     font-weight: 800;
 }
 
+.site-header .navbar-brand,
+.site-header .navbar-nav,
+.site-header .navbar-nav .nav-link,
+.site-header .navbar-actions {
+    white-space: nowrap;
+}
+
+@media (min-width: 1400px) {
+    .site-header .navbar-nav {
+        gap: .1rem;
+    }
+
+    .site-header .navbar-nav .nav-link {
+        padding-right: .25rem;
+        padding-left: .25rem;
+    }
+
+    .site-header .navbar-actions {
+        flex-wrap: nowrap;
+    }
+}
+
 .site-footer {
     background: #14263a;
     color: #fff;

@@ -14,7 +14,7 @@
 <body>
 <a class="visually-hidden-focusable" href="#main">Перейти к содержимому</a>
 <header class="site-header">
-    <nav class="navbar navbar-expand-lg navbar-dark" style="background: var(--brand);">
+    <nav class="navbar navbar-expand-xxl navbar-dark" style="background: var(--brand);">
         <div class="container">
             <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'loyalty:home' %}">
                 {% if site.logo %}
@@ -35,7 +35,7 @@
                         </li>
                     {% endfor %}
                 </ul>
-                <div class="d-flex align-items-center gap-2 flex-wrap">
+                <div class="navbar-actions d-flex align-items-center gap-2 flex-nowrap">
                     {% if user.is_authenticated %}
                         {% if user.role == 'participant' %}
                             <a class="btn btn-sm btn-light" href="{% url 'loyalty:cabinet_dashboard' %}">
