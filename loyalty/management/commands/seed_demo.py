@@ -14,6 +14,7 @@ from loyalty.models import (
     Level,
     News,
     ParticipantProfile,
+    PointTransaction,
     Product,
     Promotion,
     Purchase,
@@ -54,9 +55,11 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if options["reset"]:
             self.stdout.write("Удаляем прежние данные…")
-            User.objects.exclude(is_superuser=True).delete()
-            Purchase.objects.all().delete()
             RedemptionRequest.objects.all().delete()
+            PointTransaction.objects.all().delete()
+            Purchase.objects.all().delete()
+            ParticipantProfile.objects.all().delete()
+            User.objects.exclude(is_superuser=True).delete()
             Reward.objects.all().delete()
             RewardCategory.objects.all().delete()
             Product.objects.all().delete()
@@ -76,10 +79,10 @@ class Command(BaseCommand):
         admin, manager = self._staff()
         participants = self._participants(levels)
         self._purchases(participants)
+        accrue_birthday_bonus()
         self._requests(participants, rewards, manager)
         self._content(admin)
         self._feedback()
-        accrue_birthday_bonus()
         self.stdout.write(self.style.SUCCESS("Демо-данные готовы."))
         self.stdout.write("Учётные записи: admin / Admin12345, manager / Manager12345, participant / Participant12345")
 
@@ -293,18 +296,25 @@ class Command(BaseCommand):
     def _requests(self, participants, rewards, manager):
         if RedemptionRequest.objects.exists():
             return
+        by_name = {reward.name: reward for reward in rewards}
         cases = [
-            (participants[0], rewards[0], "approve"),
-            (participants[0], rewards[5], "new"),
-            (participants[1], rewards[1], "issue"),
-            (participants[1], rewards[6], "reject"),
-            (participants[3], rewards[3], "new"),
-            (participants[5], rewards[2], "approve"),
-            (participants[7], rewards[7], "new"),
+            (participants[0], by_name["Сертификат 500 ₽"], "new"),
+            (participants[0], by_name["Блокнот и ручка"], "issue"),
+            (participants[1], by_name["Сертификат 500 ₽"], "approve"),
+            (participants[2], by_name["Бесплатная доставка"], "new"),
+            (participants[3], by_name["Блокнот и ручка"], "approve"),
+            (participants[5], by_name["Бесплатная доставка"], "reject"),
+            (participants[7], by_name["Блокнот и ручка"], "approve"),
         ]
         for profile, reward, action in cases:
             profile.refresh_from_db()
             if profile.points_balance < reward.cost_points:
+                self.stdout.write(
+                    self.style.WARNING(
+                        f"Пропущена заявка для {profile.user.username}: баланс {profile.points_balance}, "
+                        f"нужно {reward.cost_points}."
+                    )
+                )
                 continue
             request_obj = create_redemption(profile, reward, "Хочу получить награду", manager)
             if action == "approve":
