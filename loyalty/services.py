@@ -403,7 +403,7 @@ def expire_points(dry_run: bool = False) -> int:
     return affected
 
 
-def accrue_birthday_bonus() -> int:
+def accrue_birthday_bonus(dry_run: bool = False) -> int:
     """Начисляет бонус ко дню рождения один раз в год."""
     today = timezone.localdate()
     settings_obj = site_settings()
@@ -411,6 +411,9 @@ def accrue_birthday_bonus() -> int:
     for profile in ParticipantProfile.objects.filter(birth_date__month=today.month, birth_date__day=today.day):
         reason = f"Бонус ко дню рождения {today.year}"
         if PointTransaction.objects.filter(participant=profile, reason=reason).exists():
+            continue
+        if dry_run:
+            count += 1
             continue
         add_bonus(profile, settings_obj.birthday_bonus, reason)
         count += 1
