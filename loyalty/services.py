@@ -362,7 +362,7 @@ def import_purchases_csv(uploaded_file, user=None) -> tuple[int, list[tuple[int,
     return created, errors
 
 
-def expire_points() -> int:
+def expire_points(dry_run: bool = False) -> int:
     """Списывает баллы старше срока жизни. Возвращает число затронутых профилей."""
     settings_obj = site_settings()
     cutoff = timezone.now() - timedelta(days=settings_obj.points_ttl_days)
@@ -385,6 +385,9 @@ def expire_points() -> int:
         )
         available_old = old_accruals + already_expired  # already_expired отрицательный
         if available_old <= 0:
+            continue
+        if dry_run:
+            affected += 1
             continue
         points = min(profile.points_balance, available_old)
         with transaction.atomic():
