@@ -1,0 +1,192 @@
+"""Тесты HTML-представлений и пользовательских сценариев."""
+
+from django.urls import reverse
+from django.utils import timezone
+
+from loyalty.models import News, ParticipantProfile, PointTransaction, Purchase, RedemptionRequest, StoreSettings, User
+from loyalty.services import add_bonus, create_redemption
+
+from .base import LoyaltyTestCase
+
+
+class PublicViewTests(LoyaltyTestCase):
+    def test_public_pages_return_nonempty_pages(self):
+        news = News.objects.create(
+            title="Новость программы",
+            slug="test-news",
+            excerpt="Краткое описание",
+            body="Полный текст новости.",
+            is_published=True,
+        )
+        url_names = [
+            "loyalty:home",
+            "loyalty:about",
+            "loyalty:how_it_works",
+            "loyalty:levels",
+            "loyalty:rewards",
+            "loyalty:promotions",
+            "loyalty:news_list",
+            "loyalty:faq",
+            "loyalty:contacts",
+            "loyalty:feedback",
+            "loyalty:privacy",
+            "loyalty:help",
+            "loyalty:login",
+            "loyalty:register",
+        ]
+        for url_name in url_names:
+            with self.subTest(url_name=url_name):
+                response = self.client.get(reverse(url_name))
+                self.assertEqual(response.status_code, 200)
+                self.assertGreater(len(response.content), 1000)
+                self.assertContains(response, "Андреенков Даниил Борисович")
+
+        response = self.client.get(news.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, news.title)
+
+    def test_missing_page_renders_404(self):
+        response = self.client.get("/missing-page/")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertContains(response, "Андреенков Даниил Борисович", status_code=404)
+
+
+class RegistrationViewTests(LoyaltyTestCase):
+    def test_registration_creates_profile_welcome_bonus_and_login(self):
+        response = self.client.post(
+            reverse("loyalty:register"),
+            {
+                "username": "new_participant",
+                "email": "New@Example.com",
+                "first_name": "Новый",
+                "last_name": "Участник",
+                "phone": "+7 900 000-00-00",
+                "password1": "StrongPass!2026",
+                "password2": "StrongPass!2026",
+                "consent_pd": "on",
+            },
+        )
+
+        self.assertRedirects(response, reverse("loyalty:cabinet_dashboard"))
+        user = User.objects.get(username="new_participant")
+        profile = ParticipantProfile.objects.get(user=user)
+        self.assertEqual(user.role, User.Role.PARTICIPANT)
+        self.assertEqual(user.email, "new@example.com")
+        self.assertTrue(profile.card_number.startswith("LP-"))
+        self.assertTrue(profile.consent_pd)
+        self.assertEqual(profile.level, self.bronze)
+        self.assertEqual(profile.points_balance, 200)
+        self.assertEqual(
+            profile.transactions.get().type,
+            PointTransaction.Type.BONUS,
+        )
+        self.assertEqual(int(self.client.session["_auth_user_id"]), user.pk)
+
+
+class ParticipantViewTests(LoyaltyTestCase):
+    def test_participant_sees_dashboard_history_and_rewards(self):
+        add_bonus(self.profile, 250, "Тестовое начисление", self.manager)
+        self.client.force_login(self.participant)
+
+        dashboard = self.client.get(reverse("loyalty:cabinet_dashboard"))
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertContains(dashboard, "250")
+        self.assertContains(dashboard, self.reward.name)
+
+        history = self.client.get(reverse("loyalty:cabinet_history"))
+        self.assertEqual(history.status_code, 200)
+        self.assertContains(history, "Тестовое начисление")
+
+        filtered_history = self.client.get(
+            reverse("loyalty:cabinet_history"),
+            {"type": PointTransaction.Type.BONUS},
+        )
+        self.assertEqual(filtered_history.status_code, 200)
+        self.assertEqual(list(filtered_history.context["page_obj"]), list(self.profile.transactions.all()))
+
+        rewards = self.client.get(reverse("loyalty:cabinet_rewards"))
+        self.assertEqual(rewards.status_code, 200)
+        self.assertContains(rewards, self.reward.name)
+
+
+class ManagementViewTests(LoyaltyTestCase):
+    def test_manager_creates_purchase_and_sees_accrued_points(self):
+        self.client.force_login(self.manager)
+        purchased_at = timezone.localtime().strftime("%Y-%m-%dT%H:%M")
+
+        response = self.client.post(
+            reverse("loyalty:manage_purchase_create"),
+            {
+                "participant": self.profile.pk,
+                "receipt_number": "VIEW-001",
+                "purchased_at": purchased_at,
+                "amount": "1000.00",
+                "comment": "Через форму",
+            },
+            follow=True,
+        )
+
+        self.assertRedirects(response, reverse("loyalty:manage_purchases"))
+        purchase = Purchase.objects.get(receipt_number="VIEW-001")
+        self.profile.refresh_from_db()
+        self.assertEqual(purchase.points_accrued, 30)
+        self.assertEqual(self.profile.points_balance, 30)
+        self.assertContains(response, "начислено 30 баллов")
+
+    def test_manager_processes_redemption_requests(self):
+        self.profile.points_balance = 1000
+        self.profile.save(update_fields=["points_balance", "updated_at"])
+        approved = create_redemption(self.profile, self.reward)
+        rejected = create_redemption(self.profile, self.reward)
+        self.client.force_login(self.manager)
+
+        response = self.client.post(
+            reverse("loyalty:manage_request_action", kwargs={"pk": approved.pk, "action": "approve"}),
+            {"comment": "Одобрено"},
+        )
+        self.assertRedirects(response, reverse("loyalty:manage_requests"))
+        approved.refresh_from_db()
+        self.assertEqual(approved.status, RedemptionRequest.Status.APPROVED)
+
+        response = self.client.post(
+            reverse("loyalty:manage_request_action", kwargs={"pk": rejected.pk, "action": "reject"}),
+            {"comment": "Отклонено"},
+        )
+        self.assertRedirects(response, reverse("loyalty:manage_requests"))
+        rejected.refresh_from_db()
+        self.profile.refresh_from_db()
+        self.assertEqual(rejected.status, RedemptionRequest.Status.REJECTED)
+        self.assertEqual(self.profile.points_balance, 900)
+
+    def test_admin_changes_store_settings(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse("loyalty:manage_settings"),
+            {
+                "store_name": "Новый магазин",
+                "slogan": "Новый слоган",
+                "primary_color": "#123456",
+                "phone": "+7 000 000-00-00",
+                "email": "new@example.com",
+                "address": "Новый адрес",
+                "work_hours": "Круглосуточно",
+                "welcome_bonus": 250,
+                "birthday_bonus": 300,
+                "max_spend_percent": 40,
+                "points_ttl_days": 180,
+            },
+            follow=True,
+        )
+
+        self.assertRedirects(response, reverse("loyalty:manage_settings"))
+        settings_obj = StoreSettings.objects.get(pk=1)
+        self.assertEqual(settings_obj.store_name, "Новый магазин")
+        self.assertEqual(settings_obj.primary_color, "#123456")
+        self.assertEqual(settings_obj.welcome_bonus, 250)
+        self.assertEqual(settings_obj.max_spend_percent, 40)
+        self.assertContains(response, "Новый магазин")
+        public_home = self.client.get(reverse("loyalty:home"))
+        self.assertContains(public_home, "Новый магазин")
+        self.assertContains(public_home, "#123456")

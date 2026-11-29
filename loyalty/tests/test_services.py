@@ -1,0 +1,292 @@
+"""Тесты бизнес-логики: баллы, уровни, заявки и CSV-импорт."""
+
+from datetime import timedelta
+from decimal import Decimal
+
+from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from loyalty.models import PointTransaction, Purchase, RedemptionRequest
+from loyalty.services import (
+    accrue_for_purchase,
+    approve_redemption,
+    cancel_redemption,
+    create_redemption,
+    import_purchases_csv,
+    issue_redemption,
+    reject_redemption,
+    reverse_purchase,
+)
+
+from .base import LoyaltyTestCase
+
+
+class PurchaseServiceTests(LoyaltyTestCase):
+    def make_purchase(self, amount="1000.00", receipt="R-001", days_ago=1):
+        return Purchase.objects.create(
+            participant=self.profile,
+            receipt_number=receipt,
+            amount=Decimal(amount),
+            purchased_at=timezone.now() - timedelta(days=days_ago),
+            created_by=self.manager,
+        )
+
+    def test_accrual_for_purchase_updates_balance_and_transaction(self):
+        purchase = self.make_purchase()
+
+        points = accrue_for_purchase(purchase, self.manager)
+
+        purchase.refresh_from_db()
+        self.profile.refresh_from_db()
+        self.assertEqual(points, 30)
+        self.assertEqual(purchase.points_accrued, 30)
+        self.assertEqual(purchase.status, Purchase.Status.CONFIRMED)
+        self.assertEqual(self.profile.points_balance, 30)
+        self.assertEqual(self.profile.total_spent, Decimal("1000.00"))
+        tx = self.profile.transactions.get()
+        self.assertEqual(tx.type, PointTransaction.Type.ACCRUAL)
+        self.assertEqual(tx.points, 30)
+        self.assertEqual(tx.balance_after, 30)
+        self.assertEqual(tx.purchase, purchase)
+
+    def test_reverse_purchase_restores_balance_and_totals(self):
+        purchase = self.make_purchase()
+        accrue_for_purchase(purchase, self.manager)
+
+        points = reverse_purchase(purchase, self.manager)
+
+        purchase.refresh_from_db()
+        self.profile.refresh_from_db()
+        self.assertEqual(points, 30)
+        self.assertEqual(purchase.status, Purchase.Status.CANCELLED)
+        self.assertEqual(self.profile.points_balance, 0)
+        self.assertEqual(self.profile.total_spent, Decimal("0.00"))
+        tx = self.profile.transactions.get(type=PointTransaction.Type.REVERSAL)
+        self.assertEqual(tx.points, -30)
+        self.assertEqual(tx.balance_after, 0)
+
+    def test_reverse_purchase_rejects_negative_balance(self):
+        purchase = self.make_purchase()
+        accrue_for_purchase(purchase, self.manager)
+        self.reward.cost_points = 20
+        self.reward.save(update_fields=["cost_points"])
+        request_obj = create_redemption(self.profile, self.reward)
+        approve_redemption(request_obj, self.manager)
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.points_balance, 10)
+
+        with self.assertRaisesMessage(ValidationError, "Нельзя отменить покупку"):
+            reverse_purchase(purchase, self.manager)
+
+        purchase.refresh_from_db()
+        self.profile.refresh_from_db()
+        self.assertEqual(purchase.status, Purchase.Status.CONFIRMED)
+        self.assertEqual(self.profile.points_balance, 10)
+        self.assertFalse(self.profile.transactions.filter(type=PointTransaction.Type.REVERSAL).exists())
+
+    def test_level_is_recalculated_after_accrual_and_reversal(self):
+        purchase = self.make_purchase(amount="6000.00")
+
+        accrue_for_purchase(purchase, self.manager)
+
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.total_spent, Decimal("6000.00"))
+        self.assertEqual(self.profile.level, self.silver)
+
+        reverse_purchase(purchase, self.manager)
+
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.total_spent, Decimal("0.00"))
+        self.assertEqual(self.profile.level, self.bronze)
+
+    def test_purchase_cannot_be_accrued_twice(self):
+        purchase = self.make_purchase()
+        accrue_for_purchase(purchase, self.manager)
+
+        with self.assertRaisesMessage(ValidationError, "уже начислены"):
+            accrue_for_purchase(purchase, self.manager)
+
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.points_balance, 30)
+        self.assertEqual(self.profile.transactions.count(), 1)
+
+    def test_duplicate_receipt_is_rejected_by_database(self):
+        self.make_purchase(receipt="DUPLICATE")
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.make_purchase(receipt="DUPLICATE")
+
+        self.assertEqual(Purchase.objects.filter(receipt_number="DUPLICATE").count(), 1)
+
+
+class RedemptionServiceTests(LoyaltyTestCase):
+    def set_balance(self, points):
+        self.profile.points_balance = points
+        self.profile.save(update_fields=["points_balance", "updated_at"])
+
+    def make_request(self, points=1000):
+        self.set_balance(points)
+        return create_redemption(self.profile, self.reward, "Хочу получить", self.participant)
+
+    def test_create_redemption_does_not_spend_points(self):
+        request_obj = self.make_request()
+
+        self.profile.refresh_from_db()
+        self.reward.refresh_from_db()
+        self.assertEqual(request_obj.status, RedemptionRequest.Status.NEW)
+        self.assertEqual(request_obj.points_spent, 100)
+        self.assertEqual(self.profile.points_balance, 1000)
+        self.assertEqual(self.reward.stock, 5)
+        self.assertTrue(self.participant.notifications.filter(title="Заявка создана").exists())
+
+    def test_approve_redemption_spends_points_and_reduces_stock(self):
+        request_obj = self.make_request()
+
+        approve_redemption(request_obj, self.manager, "Одобрено")
+
+        request_obj.refresh_from_db()
+        self.profile.refresh_from_db()
+        self.reward.refresh_from_db()
+        self.assertEqual(request_obj.status, RedemptionRequest.Status.APPROVED)
+        self.assertEqual(request_obj.processed_by, self.manager)
+        self.assertEqual(self.profile.points_balance, 900)
+        self.assertEqual(self.reward.stock, 4)
+        tx = self.profile.transactions.get(type=PointTransaction.Type.SPENDING)
+        self.assertEqual(tx.points, -100)
+        self.assertEqual(tx.redemption, request_obj)
+        self.assertTrue(self.participant.notifications.filter(title="Заявка одобрена").exists())
+
+    def test_reject_redemption_keeps_points_and_stock(self):
+        request_obj = self.make_request()
+
+        reject_redemption(request_obj, self.manager, "Недоступно")
+
+        request_obj.refresh_from_db()
+        self.profile.refresh_from_db()
+        self.reward.refresh_from_db()
+        self.assertEqual(request_obj.status, RedemptionRequest.Status.REJECTED)
+        self.assertEqual(request_obj.manager_comment, "Недоступно")
+        self.assertEqual(self.profile.points_balance, 1000)
+        self.assertEqual(self.reward.stock, 5)
+        self.assertFalse(self.profile.transactions.exists())
+        self.assertTrue(self.participant.notifications.filter(title="Заявка отклонена").exists())
+
+    def test_issue_redemption_changes_only_status(self):
+        request_obj = self.make_request()
+        approve_redemption(request_obj, self.manager)
+
+        issue_redemption(request_obj, self.manager)
+
+        request_obj.refresh_from_db()
+        self.profile.refresh_from_db()
+        self.reward.refresh_from_db()
+        self.assertEqual(request_obj.status, RedemptionRequest.Status.ISSUED)
+        self.assertEqual(self.profile.points_balance, 900)
+        self.assertEqual(self.reward.stock, 4)
+        self.assertTrue(self.participant.notifications.filter(title="Награда выдана").exists())
+
+    def test_cancel_approved_redemption_returns_points_and_stock(self):
+        request_obj = self.make_request()
+        approve_redemption(request_obj, self.manager)
+
+        cancel_redemption(request_obj, self.manager)
+
+        request_obj.refresh_from_db()
+        self.profile.refresh_from_db()
+        self.reward.refresh_from_db()
+        self.assertEqual(request_obj.status, RedemptionRequest.Status.CANCELLED)
+        self.assertEqual(self.profile.points_balance, 1000)
+        self.assertEqual(self.reward.stock, 5)
+        tx = self.profile.transactions.get(type=PointTransaction.Type.ADJUSTMENT)
+        self.assertEqual(tx.points, 100)
+        self.assertTrue(self.participant.notifications.filter(title="Заявка отменена").exists())
+
+    def test_create_redemption_rejects_insufficient_points(self):
+        with self.assertRaisesMessage(ValidationError, "Недостаточно баллов"):
+            self.make_request(points=50)
+
+        self.assertFalse(RedemptionRequest.objects.exists())
+
+    def test_create_redemption_rejects_empty_stock(self):
+        self.reward.stock = 0
+        self.reward.save(update_fields=["stock"])
+
+        with self.assertRaisesMessage(ValidationError, "закончилась"):
+            self.make_request(points=1000)
+
+        self.assertFalse(RedemptionRequest.objects.exists())
+
+    def test_create_redemption_rejects_inactive_reward(self):
+        self.reward.is_active = False
+        self.reward.save(update_fields=["is_active"])
+
+        with self.assertRaisesMessage(ValidationError, "недоступна"):
+            self.make_request(points=1000)
+
+        self.assertFalse(RedemptionRequest.objects.exists())
+
+    def test_approval_uses_price_fixed_when_request_was_created(self):
+        request_obj = self.make_request(points=1000)
+        self.reward.cost_points = 150
+        self.reward.save(update_fields=["cost_points"])
+
+        approve_redemption(request_obj, self.manager)
+
+        self.profile.refresh_from_db()
+        request_obj.refresh_from_db()
+        self.assertEqual(request_obj.points_spent, 100)
+        self.assertEqual(self.profile.points_balance, 900)
+
+
+class CSVImportTests(LoyaltyTestCase):
+    def upload(self, content):
+        return SimpleUploadedFile("purchases.csv", content.encode("utf-8-sig"), content_type="text/csv")
+
+    def test_import_creates_purchases_and_accrues_points(self):
+        content = (
+            "receipt_number,card_number,amount,purchased_at,comment\n"
+            f"CSV-001,{self.profile.card_number},1000,2026-12-01T12:00:00,Импорт\n"
+            f"CSV-002,{self.profile.card_number},500.50,,Второй чек\n"
+        )
+
+        created, errors = import_purchases_csv(self.upload(content), self.manager)
+
+        self.assertEqual(created, 2)
+        self.assertEqual(errors, [])
+        self.assertEqual(Purchase.objects.filter(receipt_number__startswith="CSV-").count(), 2)
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.points_balance, 45)
+        self.assertEqual(self.profile.total_spent, Decimal("1500.50"))
+
+    def test_import_reports_row_errors_and_continues(self):
+        Purchase.objects.create(
+            participant=self.profile,
+            receipt_number="DUP",
+            amount=Decimal("100.00"),
+        )
+        content = (
+            "receipt_number,card_number,amount\n"
+            f"OK-001,{self.profile.card_number},100\n"
+            "DUP," + self.profile.card_number + ",200\n"
+            "UNKNOWN,LP-UNKNOWN,300\n"
+            "BAD-AMOUNT," + self.profile.card_number + ",not-a-number\n"
+            "," + self.profile.card_number + ",100\n"
+        )
+
+        created, errors = import_purchases_csv(self.upload(content), self.manager)
+
+        self.assertEqual(created, 1)
+        self.assertEqual([line for line, _ in errors], [3, 4, 5, 6])
+        self.assertTrue(any("не найдена" in message for _, message in errors))
+        self.assertTrue(any("DUPLICATE" in message.upper() or "unique" in message.lower() for _, message in errors))
+        self.assertEqual(Purchase.objects.filter(receipt_number="OK-001").count(), 1)
+        self.assertEqual(Purchase.objects.filter(receipt_number="DUP").count(), 1)
+        self.assertFalse(Purchase.objects.filter(receipt_number="UNKNOWN").exists())
+
+    def test_import_rejects_missing_required_columns(self):
+        with self.assertRaisesMessage(ValidationError, "receipt_number, card_number, amount"):
+            import_purchases_csv(self.upload("card_number,amount\nLP-001,100\n"), self.manager)
+
+        self.assertFalse(Purchase.objects.exists())
