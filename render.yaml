@@ -1,0 +1,26 @@
+databases:
+  - name: loyalty-db
+    databaseName: loyalty
+    user: loyalty
+    plan: free
+
+services:
+  - type: web
+    name: loyalty-cabinet
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJANGO_ALLOWED_HOSTS
+        value: loyalty-cabinet.onrender.com
+      - key: DJANGO_CSRF_TRUSTED_ORIGINS
+        value: https://loyalty-cabinet.onrender.com
+      - key: DATABASE_URL
+        fromDatabase:
+          name: loyalty-db
+          property: connectionString
