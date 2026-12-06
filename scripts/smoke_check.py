@@ -30,7 +30,12 @@ MANAGER = [
     "/manage/content/", "/manage/feedback/", "/manage/reports/",
     "/manage/export/purchases/", "/manage/export/requests/", "/manage/export/summary/",
 ]
-ADMIN = ["/manage/settings/", "/manage/settings/levels/new/"]
+ADMIN = [
+    "/manage/settings/",
+    "/manage/settings/levels/new/",
+    "/manage/audit/",
+    "/manage/notifications/",
+]
 
 
 def check(client, urls, label):

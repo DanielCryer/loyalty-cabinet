@@ -1,7 +1,8 @@
 """Регистрация моделей в служебной админке Django."""
 
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
+from django.core.exceptions import ValidationError
 
 from .models import (
     FAQ,
@@ -22,6 +23,33 @@ from .models import (
     StoreSettings,
     User,
 )
+from .services import approve_redemption, issue_redemption, reject_redemption
+
+
+def _process_redemptions(model_admin, request, queryset, handler, required_status, label):
+    selected_count = queryset.count()
+    eligible = queryset.filter(status=required_status)
+    eligible_count = eligible.count()
+    done = 0
+    errors = 0
+    for request_obj in eligible:
+        try:
+            handler(request_obj, request.user)
+        except ValidationError:
+            errors += 1
+        else:
+            done += 1
+    skipped = selected_count - eligible_count
+    level = messages.SUCCESS
+    if errors:
+        level = messages.ERROR
+    elif not done:
+        level = messages.WARNING
+    model_admin.message_user(
+        request,
+        f"{label}: {done}. Пропущено: {skipped}. Ошибок: {errors}.",
+        level,
+    )
 
 
 @admin.register(User)
@@ -46,7 +74,14 @@ class LevelAdmin(admin.ModelAdmin):
 
 @admin.register(Purchase)
 class PurchaseAdmin(admin.ModelAdmin):
-    list_display = ("receipt_number", "participant", "purchased_at", "amount", "points_accrued", "status")
+    list_display = (
+        "receipt_number",
+        "participant",
+        "purchased_at",
+        "amount",
+        "points_accrued",
+        "status",
+    )
     search_fields = ("receipt_number", "participant__card_number", "participant__user__last_name")
     list_filter = ("status", "purchased_at")
     readonly_fields = ("points_accrued",)
@@ -71,6 +106,40 @@ class RedemptionRequestAdmin(admin.ModelAdmin):
     list_display = ("id", "participant", "reward", "status", "points_spent", "created_at")
     list_filter = ("status", "created_at")
     search_fields = ("participant__user__last_name", "reward__name")
+    actions = ("approve_selected", "reject_selected", "issue_selected")
+
+    @admin.action(description="Одобрить выбранные")
+    def approve_selected(self, request, queryset):
+        _process_redemptions(
+            self,
+            request,
+            queryset,
+            approve_redemption,
+            RedemptionRequest.Status.NEW,
+            "Одобрено",
+        )
+
+    @admin.action(description="Отклонить выбранные")
+    def reject_selected(self, request, queryset):
+        _process_redemptions(
+            self,
+            request,
+            queryset,
+            reject_redemption,
+            RedemptionRequest.Status.NEW,
+            "Отклонено",
+        )
+
+    @admin.action(description="Выдать выбранные")
+    def issue_selected(self, request, queryset):
+        _process_redemptions(
+            self,
+            request,
+            queryset,
+            issue_redemption,
+            RedemptionRequest.Status.APPROVED,
+            "Выдано",
+        )
 
 
 @admin.register(News)
@@ -78,6 +147,20 @@ class NewsAdmin(admin.ModelAdmin):
     list_display = ("title", "published_at", "is_published")
     list_filter = ("is_published",)
     prepopulated_fields = {"slug": ("title",)}
+    actions = ("publish_selected", "unpublish_selected")
+
+    @admin.action(description="Опубликовать выбранные")
+    def publish_selected(self, request, queryset):
+        updated = queryset.filter(is_published=False).update(is_published=True)
+        self.message_user(request, f"Опубликовано новостей: {updated}.")
+
+    @admin.action(description="Снять с публикации")
+    def unpublish_selected(self, request, queryset):
+        updated = queryset.filter(is_published=True).update(is_published=False)
+        self.message_user(
+            request,
+            f"Снято с публикации новостей: {updated}.",
+        )
 
 
 @admin.register(FAQ)
@@ -94,6 +177,15 @@ class PromotionAdmin(admin.ModelAdmin):
 class FeedbackAdmin(admin.ModelAdmin):
     list_display = ("name", "topic", "status", "created_at")
     list_filter = ("status",)
+    actions = ("close_selected",)
+
+    @admin.action(description="Закрыть выбранные")
+    def close_selected(self, request, queryset):
+        updated = queryset.exclude(status=Feedback.Status.CLOSED).update(
+            status=Feedback.Status.CLOSED,
+            processed_by=request.user,
+        )
+        self.message_user(request, f"Закрыто обращений: {updated}.")
 
 
 @admin.register(StoreSettings)

@@ -5,7 +5,7 @@ from datetime import timedelta
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Count, Q, Sum
+from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
@@ -18,6 +18,7 @@ from ..forms import (
     LevelForm,
     ManagerResponseForm,
     NewsForm,
+    NotificationForm,
     PromotionForm,
     PurchaseForm,
     RewardForm,
@@ -25,17 +26,16 @@ from ..forms import (
 )
 from ..models import (
     FAQ,
+    AuditLog,
     Feedback,
     Level,
     News,
+    Notification,
     ParticipantProfile,
-    PointTransaction,
     Promotion,
     Purchase,
     RedemptionRequest,
     Reward,
-    RewardCategory,
-    StoreSettings,
     User,
 )
 from ..services import (
@@ -44,6 +44,7 @@ from ..services import (
     cancel_redemption,
     import_purchases_csv,
     issue_redemption,
+    log_action,
     reject_redemption,
     reverse_purchase,
     site_settings,
@@ -65,7 +66,11 @@ def dashboard(request):
         start = (now.replace(day=1) - timedelta(days=offset * 30)).replace(day=1)
         end = (start + timedelta(days=32)).replace(day=1)
         value = (
-            confirmed.filter(purchased_at__gte=start, purchased_at__lt=end).aggregate(v=Sum("amount"))["v"] or 0
+            confirmed.filter(
+                purchased_at__gte=start,
+                purchased_at__lt=end,
+            ).aggregate(v=Sum("amount"))["v"]
+            or 0
         )
         months.append({"label": start.strftime("%m.%Y"), "value": float(value)})
     max_value = max([m["value"] for m in months] + [1])
@@ -77,9 +82,14 @@ def dashboard(request):
         "purchases_count": confirmed.count(),
         "purchases_amount": totals["amount"] or 0,
         "points_issued": totals["points"] or 0,
-        "new_requests": RedemptionRequest.objects.filter(status=RedemptionRequest.Status.NEW).count(),
+        "new_requests": RedemptionRequest.objects.filter(
+            status=RedemptionRequest.Status.NEW
+        ).count(),
         "new_feedback": Feedback.objects.filter(status=Feedback.Status.NEW).count(),
-        "recent_requests": RedemptionRequest.objects.select_related("participant__user", "reward")[:6],
+        "recent_requests": RedemptionRequest.objects.select_related(
+            "participant__user",
+            "reward",
+        )[:6],
         "recent_purchases": confirmed.select_related("participant__user")[:6],
         "months": months,
         "crumbs": _manage_crumbs(),
@@ -101,7 +111,10 @@ def participants(request):
         )
     if level_id:
         qs = qs.filter(level_id=level_id)
-    page = Paginator(qs.order_by("user__last_name", "user__first_name"), 20).get_page(request.GET.get("page"))
+    page = Paginator(
+        qs.order_by("user__last_name", "user__first_name"),
+        20,
+    ).get_page(request.GET.get("page"))
     return render(
         request,
         "management/participants.html",
@@ -121,7 +134,12 @@ def participant_detail(request, pk):
     bonus_form = BonusForm(request.POST or None)
     if request.method == "POST" and bonus_form.is_valid():
         try:
-            add_bonus(profile, bonus_form.cleaned_data["points"], bonus_form.cleaned_data["reason"], request.user)
+            add_bonus(
+                profile,
+                bonus_form.cleaned_data["points"],
+                bonus_form.cleaned_data["reason"],
+                request.user,
+            )
         except ValidationError as exc:
             messages.error(request, exc.messages[0])
         else:
@@ -136,7 +154,10 @@ def participant_detail(request, pk):
             "transactions": profile.transactions.all()[:20],
             "requests": profile.requests.select_related("reward")[:10],
             "bonus_form": bonus_form,
-            "crumbs": _manage_crumbs(("Участники", "/manage/participants/"), (profile.user.full_name, None)),
+            "crumbs": _manage_crumbs(
+                ("Участники", "/manage/participants/"),
+                (profile.user.full_name, None),
+            ),
         },
     )
 
@@ -188,7 +209,14 @@ def purchase_create(request):
     return render(
         request,
         "management/purchase_form.html",
-        {"form": form, "title": "Новая покупка", "crumbs": _manage_crumbs(("Покупки", "/manage/purchases/"), ("Новая покупка", None))},
+        {
+            "form": form,
+            "title": "Новая покупка",
+            "crumbs": _manage_crumbs(
+                ("Покупки", "/manage/purchases/"),
+                ("Новая покупка", None),
+            ),
+        },
     )
 
 
@@ -224,7 +252,14 @@ def purchase_import(request):
     return render(
         request,
         "management/purchase_import.html",
-        {"form": form, "result": result, "crumbs": _manage_crumbs(("Покупки", "/manage/purchases/"), ("Импорт CSV", None))},
+        {
+            "form": form,
+            "result": result,
+            "crumbs": _manage_crumbs(
+                ("Покупки", "/manage/purchases/"),
+                ("Импорт CSV", None),
+            ),
+        },
     )
 
 
@@ -366,7 +401,14 @@ def news_form(request, pk=None):
     return render(
         request,
         "management/form.html",
-        {"form": form, "title": "Новость", "crumbs": _manage_crumbs(("Контент", "/manage/content/"), ("Новость", None))},
+        {
+            "form": form,
+            "title": "Новость",
+            "crumbs": _manage_crumbs(
+                ("Контент", "/manage/content/"),
+                ("Новость", None),
+            ),
+        },
     )
 
 
@@ -382,7 +424,14 @@ def faq_form(request, pk=None):
     return render(
         request,
         "management/form.html",
-        {"form": form, "title": "Вопрос FAQ", "crumbs": _manage_crumbs(("Контент", "/manage/content/"), ("FAQ", None))},
+        {
+            "form": form,
+            "title": "Вопрос FAQ",
+            "crumbs": _manage_crumbs(
+                ("Контент", "/manage/content/"),
+                ("FAQ", None),
+            ),
+        },
     )
 
 
@@ -398,7 +447,14 @@ def promotion_form(request, pk=None):
     return render(
         request,
         "management/form.html",
-        {"form": form, "title": "Акция", "crumbs": _manage_crumbs(("Контент", "/manage/content/"), ("Акция", None))},
+        {
+            "form": form,
+            "title": "Акция",
+            "crumbs": _manage_crumbs(
+                ("Контент", "/manage/content/"),
+                ("Акция", None),
+            ),
+        },
     )
 
 
@@ -435,7 +491,14 @@ def feedback_detail(request, pk):
     return render(
         request,
         "management/feedback_detail.html",
-        {"object": obj, "form": form, "crumbs": _manage_crumbs(("Обращения", "/manage/feedback/"), ("Обращение", None))},
+        {
+            "object": obj,
+            "form": form,
+            "crumbs": _manage_crumbs(
+                ("Обращения", "/manage/feedback/"),
+                ("Обращение", None),
+            ),
+        },
     )
 
 
@@ -500,5 +563,86 @@ def level_form(request, pk=None):
     return render(
         request,
         "management/form.html",
-        {"form": form, "title": "Уровень", "crumbs": _manage_crumbs(("Настройки", "/manage/settings/"), ("Уровень", None))},
+        {
+            "form": form,
+            "title": "Уровень",
+            "crumbs": _manage_crumbs(
+                ("Настройки", "/manage/settings/"),
+                ("Уровень", None),
+            ),
+        },
+    )
+
+
+@admin_required
+def audit_log(request):
+    query = request.GET.get("q", "").strip()
+    action = request.GET.get("action", "").strip()
+    qs = AuditLog.objects.select_related("user")
+    if query:
+        qs = qs.filter(
+            Q(action__icontains=query)
+            | Q(entity__icontains=query)
+            | Q(entity_id__icontains=query)
+            | Q(user__username__icontains=query)
+            | Q(user__first_name__icontains=query)
+            | Q(user__last_name__icontains=query)
+        )
+    if action:
+        qs = qs.filter(action=action)
+    page = Paginator(qs.order_by("-created_at", "-pk"), 50).get_page(request.GET.get("page"))
+    return render(
+        request,
+        "management/audit.html",
+        {
+            "page_obj": page,
+            "actions": (
+                AuditLog.objects.order_by("action")
+                .values_list("action", flat=True)
+                .distinct()
+            ),
+            "query": query,
+            "active_action": action,
+            "crumbs": _manage_crumbs(("Журнал действий", None)),
+        },
+    )
+
+
+@admin_required
+@require_http_methods(["GET", "POST"])
+def notifications(request):
+    form = NotificationForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        audience = form.cleaned_data["audience"]
+        recipients = User.objects.filter(is_active=True)
+        if audience == "participants":
+            recipients = recipients.filter(role=User.Role.PARTICIPANT)
+        elif audience == "managers":
+            recipients = recipients.filter(role=User.Role.MANAGER)
+        title = form.cleaned_data["title"]
+        message = form.cleaned_data["message"]
+        notifications = [
+            Notification(user=user, title=title, message=message) for user in recipients
+        ]
+        Notification.objects.bulk_create(notifications)
+        count = len(notifications)
+        log_action(
+            request.user,
+            "Рассылка уведомлений",
+            "Notification",
+            details=f"{audience}: {count}",
+        )
+        messages.success(
+            request,
+            "Уведомления отправлены. "
+            f"Количество получателей: {count}.",
+        )
+        return redirect("loyalty:manage_notifications")
+    return render(
+        request,
+        "management/notifications.html",
+        {
+            "form": form,
+            "crumbs": _manage_crumbs(("Уведомления", None)),
+        },
     )

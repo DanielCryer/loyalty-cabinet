@@ -1,0 +1,28 @@
+{% extends "management/base_manage.html" %}
+{% block title %}Уведомления — управление{% endblock %}
+{% block manage_content %}
+<h1 class="h3 mb-1">Рассылка уведомлений</h1>
+<p class="text-muted mb-3">Сообщение появится в личном кабинете у выбранной аудитории. Доступно только администратору.</p>
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header">Новое уведомление</div>
+            <div class="card-body">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+                    {% include "partials/form_fields.html" %}
+                    <button class="btn btn-brand" type="submit">Отправить</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-body small text-muted">
+                «Участники» отправляет уведомления всем участникам программы, «Менеджеры» — всем пользователям с ролью менеджера, «Все» — всем зарегистрированным пользователям.
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

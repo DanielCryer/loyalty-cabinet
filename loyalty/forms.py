@@ -30,7 +30,15 @@ class RegisterForm(UserCreationForm):
 
     class Meta:
         model = User
-        fields = ("username", "email", "first_name", "last_name", "phone", "password1", "password2")
+        fields = (
+            "username",
+            "email",
+            "first_name",
+            "last_name",
+            "phone",
+            "password1",
+            "password2",
+        )
 
     def clean_email(self):
         email = self.cleaned_data["email"].lower()
@@ -87,13 +95,19 @@ class PurchaseForm(forms.ModelForm):
         model = Purchase
         fields = ("participant", "receipt_number", "purchased_at", "amount", "comment")
         widgets = {
-            "purchased_at": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+            "purchased_at": forms.DateTimeInput(
+                attrs={"type": "datetime-local"},
+                format="%Y-%m-%dT%H:%M",
+            ),
             "amount": forms.NumberInput(attrs={"step": "0.01", "min": "0.01"}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["participant"].queryset = ParticipantProfile.objects.select_related("user").order_by("user__last_name")
+        self.fields["participant"].queryset = (
+            ParticipantProfile.objects.select_related("user")
+            .order_by("user__last_name")
+        )
         if not self.initial.get("purchased_at"):
             self.initial["purchased_at"] = forms.DateTimeField().to_python(None)
 
@@ -114,13 +128,30 @@ class CSVUploadForm(forms.Form):
 class RewardForm(forms.ModelForm):
     class Meta:
         model = Reward
-        fields = ("category", "name", "description", "cost_points", "stock", "image", "terms", "is_active")
+        fields = (
+            "category",
+            "name",
+            "description",
+            "cost_points",
+            "stock",
+            "image",
+            "terms",
+            "is_active",
+        )
 
 
 class LevelForm(forms.ModelForm):
     class Meta:
         model = Level
-        fields = ("name", "min_spent", "accrual_percent", "discount_percent", "color", "benefits", "order")
+        fields = (
+            "name",
+            "min_spent",
+            "accrual_percent",
+            "discount_percent",
+            "color",
+            "benefits",
+            "order",
+        )
 
 
 class StoreSettingsForm(forms.ModelForm):
@@ -147,7 +178,12 @@ class NewsForm(forms.ModelForm):
     class Meta:
         model = News
         fields = ("title", "slug", "excerpt", "body", "image", "published_at", "is_published")
-        widgets = {"published_at": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M")}
+        widgets = {
+            "published_at": forms.DateTimeInput(
+                attrs={"type": "datetime-local"},
+                format="%Y-%m-%dT%H:%M",
+            ),
+        }
 
 
 class FAQForm(forms.ModelForm):
@@ -187,3 +223,18 @@ class ManagerResponseForm(forms.ModelForm):
         model = Feedback
         fields = ("status", "response")
         widgets = {"response": forms.Textarea(attrs={"rows": 4})}
+
+
+class NotificationForm(forms.Form):
+    AUDIENCE_CHOICES = (
+        ("participants", "Участники"),
+        ("managers", "Менеджеры"),
+        ("all", "Все"),
+    )
+    title = forms.CharField(label="Заголовок", max_length=160)
+    message = forms.CharField(label="Текст", widget=forms.Textarea(attrs={"rows": 5}))
+    audience = forms.ChoiceField(
+        label="Кому",
+        choices=AUDIENCE_CHOICES,
+        initial="participants",
+    )

@@ -11,7 +11,7 @@ cd D:\projects\loyalty-cabinet
 & "C:\Users\Ximik\AppData\Local\Programs\Python\Python310\python.exe" scripts\smoke_check.py
 ```
 
-`check` сообщает об отсутствии проблем, `test` выполняет 50 тестов, `smoke_check.py` проходит 39 адресов и ожидает 403 на `/manage/settings/` для менеджера.
+`check` сообщает об отсутствии проблем, `test` выполняет 65 тестов, `smoke_check.py` проходит 41 адрес и ожидает 403 на `/manage/settings/` для менеджера.
 
 ## Структура тестов
 
@@ -20,6 +20,7 @@ cd D:\projects\loyalty-cabinet
 |`test_services.py`|Баллы, уровни, заявки, CSV-импорт, фиксированная стоимость заявки|
 |`test_views.py`|Публичные страницы, регистрация, кабинет, покупка, заявки, настройки|
 |`test_access.py`|Аноним, 403 для чужих ролей, доступ администратора|
+|`test_admin_pages.py`|Страницы администратора, поиск и пагинация журнала, рассылка по аудиториям, массовые действия Django admin|
 |`test_exports.py`|XLSX и DOCX: MIME-тип и содержимое|
 |`test_seed_demo.py`|Демо-заявки четырёх статусов и повторный запуск|
 |`test_expire_points_command.py`, `test_accrue_birthdays_command.py`|`dry-run`, идемпотентность команд|
