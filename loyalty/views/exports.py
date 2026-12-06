@@ -2,7 +2,7 @@
 
 from io import BytesIO
 
-from django.http import FileResponse
+from django.http import HttpResponse
 from django.utils import timezone
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -38,8 +38,14 @@ def _style_sheet(ws, widths):
 def _file_response(wb, filename):
     stream = BytesIO()
     wb.save(stream)
-    stream.seek(0)
-    return FileResponse(stream, as_attachment=True, filename=filename)
+    content_type = (
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        if filename.lower().endswith(".docx")
+        else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    response = HttpResponse(stream.getvalue(), content_type=content_type)
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
 
 
 def build_points_statement(profile: ParticipantProfile):
@@ -92,8 +98,14 @@ def build_requests_report():
     wb = Workbook()
     ws = wb.active
     ws.title = "Заявки"
-    ws.append(["Дата", "Участник", "Карта", "Награда", "Баллы", "Статус", "Менеджер", "Комментарий"])
-    for request_obj in RedemptionRequest.objects.select_related("participant__user", "reward", "processed_by"):
+    ws.append(
+        ["Дата", "Участник", "Карта", "Награда", "Баллы", "Статус", "Менеджер", "Комментарий"]
+    )
+    for request_obj in RedemptionRequest.objects.select_related(
+        "participant__user",
+        "reward",
+        "processed_by",
+    ):
         ws.append(
             [
                 timezone.localtime(request_obj.created_at).strftime("%d.%m.%Y %H:%M"),
@@ -123,8 +135,14 @@ def build_summary_report():
         ("Сумма покупок, ₽", float(sum(p.amount for p in confirmed))),
         ("Начислено баллов", sum(p.points_accrued for p in confirmed)),
         ("Заявок всего", RedemptionRequest.objects.count()),
-        ("Заявок новых", RedemptionRequest.objects.filter(status=RedemptionRequest.Status.NEW).count()),
-        ("Заявок одобрено", RedemptionRequest.objects.filter(status=RedemptionRequest.Status.APPROVED).count()),
+        (
+            "Заявок новых",
+            RedemptionRequest.objects.filter(status=RedemptionRequest.Status.NEW).count(),
+        ),
+        (
+            "Заявок одобрено",
+            RedemptionRequest.objects.filter(status=RedemptionRequest.Status.APPROVED).count(),
+        ),
     ]
     for row in rows:
         ws.append(list(row))
@@ -196,7 +214,4 @@ def build_certificate(profile: ParticipantProfile):
     footer_run.font.size = Pt(10)
     footer_run.italic = True
 
-    stream = BytesIO()
-    doc.save(stream)
-    stream.seek(0)
-    return FileResponse(stream, as_attachment=True, filename=f"certificate_{profile.card_number}.docx")
+    return _file_response(doc, f"certificate_{profile.card_number}.docx")

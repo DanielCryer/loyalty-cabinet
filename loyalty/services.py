@@ -30,7 +30,14 @@ def site_settings() -> StoreSettings:
     return StoreSettings.load()
 
 
-def log_action(user, action: str, entity: str = "", entity_id: str = "", details: str = "", ip=None):
+def log_action(
+    user,
+    action: str,
+    entity: str = "",
+    entity_id: str = "",
+    details: str = "",
+    ip=None,
+):
     """Пишет действие в журнал. Ошибка логирования не должна ломать операцию."""
     try:
         AuditLog.objects.create(
@@ -52,7 +59,10 @@ def notify(user, title: str, message: str, link: str = ""):
 
 
 def notify_managers(title: str, message: str, link: str = ""):
-    for manager in User.objects.filter(role__in=[User.Role.MANAGER, User.Role.ADMIN], is_active=True):
+    for manager in User.objects.filter(
+        role__in=[User.Role.MANAGER, User.Role.ADMIN],
+        is_active=True,
+    ):
         notify(manager, title, message, link)
 
 
@@ -76,7 +86,15 @@ def recalculate_level(profile: ParticipantProfile) -> Level | None:
     return level
 
 
-def _change_balance(profile: ParticipantProfile, points: int, tx_type: str, reason: str, user, purchase=None, redemption=None):
+def _change_balance(
+    profile: ParticipantProfile,
+    points: int,
+    tx_type: str,
+    reason: str,
+    user,
+    purchase=None,
+    redemption=None,
+):
     """Меняет баланс и создаёт операцию. Вызывается внутри atomic-блока."""
     new_balance = profile.points_balance + points
     if new_balance < 0:
@@ -106,7 +124,11 @@ def accrue_for_purchase(purchase: Purchase, user=None) -> int:
         profile = ParticipantProfile.objects.select_for_update().get(pk=purchase.participant_id)
         level = profile.level or Level.objects.order_by("min_spent").first()
         percent = level.accrual_percent if level else Decimal("3")
-        points = int((purchase.amount * percent / Decimal("100")).to_integral_value(rounding=ROUND_FLOOR))
+        points = int(
+            (purchase.amount * percent / Decimal("100")).to_integral_value(
+                rounding=ROUND_FLOOR
+            )
+        )
         purchase.points_accrued = points
         purchase.save(update_fields=["points_accrued"])
         if points:
@@ -164,7 +186,12 @@ def reverse_purchase(purchase: Purchase, user=None) -> int:
         return points
 
 
-def create_redemption(profile: ParticipantProfile, reward: Reward, comment: str = "", user=None) -> RedemptionRequest:
+def create_redemption(
+    profile: ParticipantProfile,
+    reward: Reward,
+    comment: str = "",
+    user=None,
+) -> RedemptionRequest:
     """Создаёт заявку на награду. Баллы списываются только при одобрении."""
     with transaction.atomic():
         profile = ParticipantProfile.objects.select_for_update().get(pk=profile.pk)
@@ -175,7 +202,8 @@ def create_redemption(profile: ParticipantProfile, reward: Reward, comment: str 
             raise ValidationError("Награда закончилась.")
         if profile.points_balance < reward.cost_points:
             raise ValidationError(
-                f"Недостаточно баллов: нужно {reward.cost_points}, на балансе {profile.points_balance}."
+                f"Недостаточно баллов: нужно {reward.cost_points}, "
+                f"на балансе {profile.points_balance}."
             )
         request_obj = RedemptionRequest.objects.create(
             participant=profile,
@@ -198,9 +226,17 @@ def create_redemption(profile: ParticipantProfile, reward: Reward, comment: str 
         return request_obj
 
 
-def approve_redemption(request_obj: RedemptionRequest, user=None, comment: str = "") -> RedemptionRequest:
+def approve_redemption(
+    request_obj: RedemptionRequest,
+    user=None,
+    comment: str = "",
+) -> RedemptionRequest:
     with transaction.atomic():
-        request_obj = RedemptionRequest.objects.select_for_update().select_related("participant", "reward").get(pk=request_obj.pk)
+        request_obj = (
+            RedemptionRequest.objects.select_for_update()
+            .select_related("participant", "reward")
+            .get(pk=request_obj.pk)
+        )
         if request_obj.status != RedemptionRequest.Status.NEW:
             raise ValidationError("Одобрить можно только новую заявку.")
         profile = ParticipantProfile.objects.select_for_update().get(pk=request_obj.participant_id)
@@ -224,7 +260,15 @@ def approve_redemption(request_obj: RedemptionRequest, user=None, comment: str =
         request_obj.manager_comment = comment
         request_obj.processed_by = user if getattr(user, "is_authenticated", False) else None
         request_obj.processed_at = timezone.now()
-        request_obj.save(update_fields=["status", "points_spent", "manager_comment", "processed_by", "processed_at"])
+        request_obj.save(
+            update_fields=[
+                "status",
+                "points_spent",
+                "manager_comment",
+                "processed_by",
+                "processed_at",
+            ]
+        )
         notify(
             profile.user,
             "Заявка одобрена",
@@ -235,7 +279,11 @@ def approve_redemption(request_obj: RedemptionRequest, user=None, comment: str =
         return request_obj
 
 
-def reject_redemption(request_obj: RedemptionRequest, user=None, comment: str = "") -> RedemptionRequest:
+def reject_redemption(
+    request_obj: RedemptionRequest,
+    user=None,
+    comment: str = "",
+) -> RedemptionRequest:
     with transaction.atomic():
         request_obj = RedemptionRequest.objects.select_for_update().get(pk=request_obj.pk)
         if request_obj.status != RedemptionRequest.Status.NEW:
@@ -244,7 +292,14 @@ def reject_redemption(request_obj: RedemptionRequest, user=None, comment: str = 
         request_obj.manager_comment = comment
         request_obj.processed_by = user if getattr(user, "is_authenticated", False) else None
         request_obj.processed_at = timezone.now()
-        request_obj.save(update_fields=["status", "manager_comment", "processed_by", "processed_at"])
+        request_obj.save(
+            update_fields=[
+                "status",
+                "manager_comment",
+                "processed_by",
+                "processed_at",
+            ]
+        )
         notify(
             request_obj.participant.user,
             "Заявка отклонена",
@@ -277,7 +332,11 @@ def issue_redemption(request_obj: RedemptionRequest, user=None) -> RedemptionReq
 def cancel_redemption(request_obj: RedemptionRequest, user=None) -> RedemptionRequest:
     """Отменяет одобренную заявку и возвращает баллы."""
     with transaction.atomic():
-        request_obj = RedemptionRequest.objects.select_for_update().select_related("participant", "reward").get(pk=request_obj.pk)
+        request_obj = (
+            RedemptionRequest.objects.select_for_update()
+            .select_related("participant", "reward")
+            .get(pk=request_obj.pk)
+        )
         if request_obj.status != RedemptionRequest.Status.APPROVED:
             raise ValidationError("Отменить можно только одобренную заявку.")
         profile = ParticipantProfile.objects.select_for_update().get(pk=request_obj.participant_id)
@@ -306,7 +365,12 @@ def cancel_redemption(request_obj: RedemptionRequest, user=None) -> RedemptionRe
         return request_obj
 
 
-def add_bonus(profile: ParticipantProfile, points: int, reason: str, user=None) -> PointTransaction:
+def add_bonus(
+    profile: ParticipantProfile,
+    points: int,
+    reason: str,
+    user=None,
+) -> PointTransaction:
     if points <= 0:
         raise ValidationError("Бонус должен быть положительным.")
     with transaction.atomic():
@@ -342,8 +406,14 @@ def import_purchases_csv(uploaded_file, user=None) -> tuple[int, list[tuple[int,
 
                 parsed = parse_datetime(row["purchased_at"].strip())
                 if parsed is not None:
-                    purchased_at = parsed if timezone.is_aware(parsed) else timezone.make_aware(parsed)
+                    purchased_at = (
+                        parsed
+                        if timezone.is_aware(parsed)
+                        else timezone.make_aware(parsed)
+                    )
             with transaction.atomic():
+                if Purchase.objects.filter(receipt_number=receipt).exists():
+                    raise ValueError(f"чек {receipt} уже существует")
                 purchase = Purchase.objects.create(
                     participant=profile,
                     receipt_number=receipt,
@@ -408,7 +478,10 @@ def accrue_birthday_bonus(dry_run: bool = False) -> int:
     today = timezone.localdate()
     settings_obj = site_settings()
     count = 0
-    for profile in ParticipantProfile.objects.filter(birth_date__month=today.month, birth_date__day=today.day):
+    for profile in ParticipantProfile.objects.filter(
+        birth_date__month=today.month,
+        birth_date__day=today.day,
+    ):
         reason = f"Бонус ко дню рождения {today.year}"
         if PointTransaction.objects.filter(participant=profile, reason=reason).exists():
             continue

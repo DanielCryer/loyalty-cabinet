@@ -84,7 +84,9 @@ class PurchaseServiceTests(LoyaltyTestCase):
         self.profile.refresh_from_db()
         self.assertEqual(purchase.status, Purchase.Status.CONFIRMED)
         self.assertEqual(self.profile.points_balance, 10)
-        self.assertFalse(self.profile.transactions.filter(type=PointTransaction.Type.REVERSAL).exists())
+        self.assertFalse(
+            self.profile.transactions.filter(type=PointTransaction.Type.REVERSAL).exists()
+        )
 
     def test_level_is_recalculated_after_accrual_and_reversal(self):
         purchase = self.make_purchase(amount="6000.00")
@@ -242,7 +244,11 @@ class RedemptionServiceTests(LoyaltyTestCase):
 
 class CSVImportTests(LoyaltyTestCase):
     def upload(self, content):
-        return SimpleUploadedFile("purchases.csv", content.encode("utf-8-sig"), content_type="text/csv")
+        return SimpleUploadedFile(
+            "purchases.csv",
+            content.encode("utf-8-sig"),
+            content_type="text/csv",
+        )
 
     def test_import_creates_purchases_and_accrues_points(self):
         content = (
@@ -280,7 +286,7 @@ class CSVImportTests(LoyaltyTestCase):
         self.assertEqual(created, 1)
         self.assertEqual([line for line, _ in errors], [3, 4, 5, 6])
         self.assertTrue(any("не найдена" in message for _, message in errors))
-        self.assertTrue(any("DUPLICATE" in message.upper() or "unique" in message.lower() for _, message in errors))
+        self.assertIn("чек DUP уже существует", [message for _, message in errors])
         self.assertEqual(Purchase.objects.filter(receipt_number="OK-001").count(), 1)
         self.assertEqual(Purchase.objects.filter(receipt_number="DUP").count(), 1)
         self.assertFalse(Purchase.objects.filter(receipt_number="UNKNOWN").exists())
