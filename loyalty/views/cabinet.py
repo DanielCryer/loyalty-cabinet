@@ -6,15 +6,12 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Q
-from django.http import FileResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
 from ..decorators import participant_required
 from ..forms import FeedbackForm, ProfileForm
 from ..models import (
-    Notification,
     ParticipantProfile,
     PointTransaction,
     RedemptionRequest,
@@ -26,7 +23,10 @@ from .exports import build_certificate, build_points_statement
 
 
 def _profile(request) -> ParticipantProfile:
-    return get_object_or_404(ParticipantProfile.objects.select_related("user", "level"), user=request.user)
+    return get_object_or_404(
+        ParticipantProfile.objects.select_related("user", "level"),
+        user=request.user,
+    )
 
 
 @participant_required
@@ -57,7 +57,10 @@ def history(request):
     date_to = request.GET.get("to", "").strip()
     if tx_type:
         qs = qs.filter(type=tx_type)
-    for value, lookup in ((date_from, "created_at__date__gte"), (date_to, "created_at__date__lte")):
+    for value, lookup in (
+        (date_from, "created_at__date__gte"),
+        (date_to, "created_at__date__lte"),
+    ):
         if value:
             try:
                 datetime.strptime(value, "%Y-%m-%d")
@@ -115,7 +118,10 @@ def request_reward(request, pk):
     except ValidationError as exc:
         messages.error(request, exc.messages[0])
     else:
-        messages.success(request, f"Заявка на «{reward.name}» создана. Ожидайте решения менеджера.")
+        messages.success(
+            request,
+            f"Заявка на «{reward.name}» создана. Ожидайте решения менеджера.",
+        )
     return redirect("loyalty:cabinet_rewards")
 
 
@@ -152,7 +158,11 @@ def profile_view(request):
     return render(
         request,
         "cabinet/profile.html",
-        {"profile": profile, "form": form, "crumbs": [("Личный кабинет", "/cabinet/"), ("Профиль", None)]},
+        {
+            "profile": profile,
+            "form": form,
+            "crumbs": [("Личный кабинет", "/cabinet/"), ("Профиль", None)],
+        },
     )
 
 
@@ -179,17 +189,31 @@ def mark_notifications_read(request):
 @require_http_methods(["GET", "POST"])
 def support(request):
     profile = _profile(request)
-    initial = {"name": profile.user.full_name, "email": profile.user.email, "phone": profile.user.phone}
+    initial = {
+        "name": profile.user.full_name,
+        "email": profile.user.email,
+        "phone": profile.user.phone,
+    }
     form = FeedbackForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         obj = form.save()
-        log_action(request.user, "Обращение из кабинета", "Feedback", obj.pk, ip=request.META.get("REMOTE_ADDR"))
+        log_action(
+            request.user,
+            "Обращение из кабинета",
+            "Feedback",
+            obj.pk,
+            ip=request.META.get("REMOTE_ADDR"),
+        )
         messages.success(request, "Обращение отправлено. Ответ придёт на указанный email.")
         return redirect("loyalty:cabinet_support")
     return render(
         request,
         "cabinet/support.html",
-        {"form": form, "profile": profile, "crumbs": [("Личный кабинет", "/cabinet/"), ("Поддержка", None)]},
+        {
+            "form": form,
+            "profile": profile,
+            "crumbs": [("Личный кабинет", "/cabinet/"), ("Поддержка", None)],
+        },
     )
 
 

@@ -7,7 +7,11 @@ from .base import LoyaltyTestCase
 
 class AccessTests(LoyaltyTestCase):
     def test_anonymous_is_redirected_to_login(self):
-        for url_name in ("loyalty:cabinet_dashboard", "loyalty:manage_dashboard", "loyalty:manage_settings"):
+        for url_name in (
+            "loyalty:cabinet_dashboard",
+            "loyalty:manage_dashboard",
+            "loyalty:manage_settings",
+        ):
             with self.subTest(url_name=url_name):
                 path = reverse(url_name)
                 response = self.client.get(path)

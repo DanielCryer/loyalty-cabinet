@@ -52,7 +52,12 @@ class StoreSettings(models.Model):
     phone = models.CharField("Телефон", max_length=32, blank=True)
     email = models.EmailField("Email", blank=True)
     address = models.CharField("Адрес", max_length=255, blank=True)
-    work_hours = models.CharField("Часы работы", max_length=120, blank=True, default="Пн–Сб, 10:00–20:00")
+    work_hours = models.CharField(
+        "Часы работы",
+        max_length=120,
+        blank=True,
+        default="Пн–Сб, 10:00–20:00",
+    )
     welcome_bonus = models.PositiveIntegerField("Приветственный бонус", default=200)
     birthday_bonus = models.PositiveIntegerField("Бонус ко дню рождения", default=500)
     max_spend_percent = models.PositiveSmallIntegerField("Максимум оплаты баллами, %", default=50)
@@ -76,8 +81,18 @@ class Level(models.Model):
     """Уровень участника и процент начисления баллов."""
 
     name = models.CharField("Название", max_length=40, unique=True)
-    min_spent = models.DecimalField("Порог по сумме покупок", max_digits=12, decimal_places=2, default=0)
-    accrual_percent = models.DecimalField("Процент начисления", max_digits=5, decimal_places=2, default=3)
+    min_spent = models.DecimalField(
+        "Порог по сумме покупок",
+        max_digits=12,
+        decimal_places=2,
+        default=0,
+    )
+    accrual_percent = models.DecimalField(
+        "Процент начисления",
+        max_digits=5,
+        decimal_places=2,
+        default=3,
+    )
     discount_percent = models.DecimalField("Скидка, %", max_digits=5, decimal_places=2, default=0)
     color = models.CharField("Цвет", max_length=7, default="#adb5bd")
     benefits = models.TextField("Привилегии", blank=True)
@@ -99,13 +114,30 @@ def default_level():
 class ParticipantProfile(models.Model):
     """Профиль участника: карта, баланс, накопления и уровень."""
 
-    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="profile", verbose_name="Пользователь")
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="profile",
+        verbose_name="Пользователь",
+    )
     card_number = models.CharField("Номер карты", max_length=32, unique=True, blank=True)
     birth_date = models.DateField("Дата рождения", null=True, blank=True)
     avatar = models.ImageField("Аватар", upload_to="avatars/", blank=True)
-    level = models.ForeignKey(Level, on_delete=models.SET_NULL, null=True, blank=True, related_name="participants", verbose_name="Уровень")
+    level = models.ForeignKey(
+        Level,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="participants",
+        verbose_name="Уровень",
+    )
     points_balance = models.IntegerField("Баланс баллов", default=0)
-    total_spent = models.DecimalField("Накопленная сумма покупок", max_digits=12, decimal_places=2, default=0)
+    total_spent = models.DecimalField(
+        "Накопленная сумма покупок",
+        max_digits=12,
+        decimal_places=2,
+        default=0,
+    )
     consent_pd = models.BooleanField("Согласие на обработку персональных данных", default=False)
     created_at = models.DateTimeField("Создан", auto_now_add=True)
     updated_at = models.DateTimeField("Обновлён", auto_now=True)
@@ -119,7 +151,12 @@ class ParticipantProfile(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.card_number:
-            last_id = ParticipantProfile.objects.order_by("-id").values_list("id", flat=True).first() or 0
+            last_id = (
+                ParticipantProfile.objects.order_by("-id")
+                .values_list("id", flat=True)
+                .first()
+                or 0
+            )
             self.card_number = f"LP-{last_id + 1:06d}"
         super().save(*args, **kwargs)
 
@@ -165,10 +202,20 @@ class Category(models.Model):
 class Product(models.Model):
     """Товар магазина. Нужен для витрины и демонстрации предметной области."""
 
-    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products", verbose_name="Категория")
+    category = models.ForeignKey(
+        Category,
+        on_delete=models.PROTECT,
+        related_name="products",
+        verbose_name="Категория",
+    )
     name = models.CharField("Название", max_length=160)
     sku = models.CharField("Артикул", max_length=40, unique=True)
-    price = models.DecimalField("Цена", max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0"))])
+    price = models.DecimalField(
+        "Цена",
+        max_digits=10,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0"))],
+    )
     stock = models.PositiveIntegerField("Остаток", default=0)
     description = models.TextField("Описание", blank=True)
     image = models.ImageField("Изображение", upload_to="products/", blank=True)
@@ -190,14 +237,36 @@ class Purchase(models.Model):
         CONFIRMED = "confirmed", "Подтверждена"
         CANCELLED = "cancelled", "Отменена"
 
-    participant = models.ForeignKey(ParticipantProfile, on_delete=models.PROTECT, related_name="purchases", verbose_name="Участник")
+    participant = models.ForeignKey(
+        ParticipantProfile,
+        on_delete=models.PROTECT,
+        related_name="purchases",
+        verbose_name="Участник",
+    )
     receipt_number = models.CharField("Номер чека", max_length=40, unique=True)
     purchased_at = models.DateTimeField("Дата покупки", default=timezone.now)
-    amount = models.DecimalField("Сумма", max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
+    amount = models.DecimalField(
+        "Сумма",
+        max_digits=12,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
     points_accrued = models.IntegerField("Начислено баллов", default=0)
-    status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.CONFIRMED)
+    status = models.CharField(
+        "Статус",
+        max_length=20,
+        choices=Status.choices,
+        default=Status.CONFIRMED,
+    )
     comment = models.CharField("Комментарий", max_length=255, blank=True)
-    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_purchases", verbose_name="Создал")
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_purchases",
+        verbose_name="Создал",
+    )
     created_at = models.DateTimeField("Создана", auto_now_add=True)
 
     class Meta:
@@ -221,14 +290,40 @@ class PointTransaction(models.Model):
         EXPIRY = "expiry", "Сгорание"
         ADJUSTMENT = "adjustment", "Корректировка"
 
-    participant = models.ForeignKey(ParticipantProfile, on_delete=models.PROTECT, related_name="transactions", verbose_name="Участник")
+    participant = models.ForeignKey(
+        ParticipantProfile,
+        on_delete=models.PROTECT,
+        related_name="transactions",
+        verbose_name="Участник",
+    )
     type = models.CharField("Тип", max_length=20, choices=Type.choices)
     points = models.IntegerField("Баллы")
     balance_after = models.IntegerField("Баланс после")
     reason = models.CharField("Основание", max_length=255)
-    purchase = models.ForeignKey(Purchase, on_delete=models.SET_NULL, null=True, blank=True, related_name="transactions", verbose_name="Покупка")
-    redemption = models.ForeignKey("RedemptionRequest", on_delete=models.SET_NULL, null=True, blank=True, related_name="transactions", verbose_name="Заявка")
-    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="point_transactions", verbose_name="Создал")
+    purchase = models.ForeignKey(
+        Purchase,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="transactions",
+        verbose_name="Покупка",
+    )
+    redemption = models.ForeignKey(
+        "RedemptionRequest",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="transactions",
+        verbose_name="Заявка",
+    )
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="point_transactions",
+        verbose_name="Создал",
+    )
     created_at = models.DateTimeField("Создано", auto_now_add=True)
 
     class Meta:
@@ -239,7 +334,10 @@ class PointTransaction(models.Model):
 
     def __str__(self):
         sign = "+" if self.points >= 0 else ""
-        return f"{self.participant.user.full_name}: {sign}{self.points} ({self.get_type_display()})"
+        return (
+            f"{self.participant.user.full_name}: {sign}{self.points} "
+            f"({self.get_type_display()})"
+        )
 
 
 class RewardCategory(models.Model):
@@ -259,7 +357,12 @@ class RewardCategory(models.Model):
 class Reward(models.Model):
     """Награда, которую участник получает за баллы."""
 
-    category = models.ForeignKey(RewardCategory, on_delete=models.PROTECT, related_name="rewards", verbose_name="Категория")
+    category = models.ForeignKey(
+        RewardCategory,
+        on_delete=models.PROTECT,
+        related_name="rewards",
+        verbose_name="Категория",
+    )
     name = models.CharField("Название", max_length=160)
     description = models.TextField("Описание", blank=True)
     cost_points = models.PositiveIntegerField("Стоимость в баллах", default=100)
@@ -288,14 +391,31 @@ class RedemptionRequest(models.Model):
         ISSUED = "issued", "Выдана"
         CANCELLED = "cancelled", "Отменена"
 
-    participant = models.ForeignKey(ParticipantProfile, on_delete=models.PROTECT, related_name="requests", verbose_name="Участник")
-    reward = models.ForeignKey(Reward, on_delete=models.PROTECT, related_name="requests", verbose_name="Награда")
+    participant = models.ForeignKey(
+        ParticipantProfile,
+        on_delete=models.PROTECT,
+        related_name="requests",
+        verbose_name="Участник",
+    )
+    reward = models.ForeignKey(
+        Reward,
+        on_delete=models.PROTECT,
+        related_name="requests",
+        verbose_name="Награда",
+    )
     status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.NEW)
     points_spent = models.PositiveIntegerField("Списано баллов", default=0)
     comment = models.CharField("Комментарий участника", max_length=255, blank=True)
     manager_comment = models.CharField("Комментарий менеджера", max_length=255, blank=True)
     created_at = models.DateTimeField("Создана", auto_now_add=True)
-    processed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="processed_requests", verbose_name="Обработал")
+    processed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="processed_requests",
+        verbose_name="Обработал",
+    )
     processed_at = models.DateTimeField("Обработана", null=True, blank=True)
 
     class Meta:
@@ -316,7 +436,13 @@ class News(models.Model):
     image = models.ImageField("Изображение", upload_to="news/", blank=True)
     published_at = models.DateTimeField("Опубликовано", default=timezone.now)
     is_published = models.BooleanField("Опубликовано", default=True)
-    author = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Автор")
+    author = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name="Автор",
+    )
 
     class Meta:
         ordering = ["-published_at"]
@@ -364,7 +490,12 @@ class Promotion(models.Model):
 
 
 class Notification(models.Model):
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notifications", verbose_name="Пользователь")
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+        verbose_name="Пользователь",
+    )
     title = models.CharField("Заголовок", max_length=160)
     message = models.TextField("Текст")
     link = models.CharField("Ссылка", max_length=255, blank=True)
@@ -394,7 +525,13 @@ class Feedback(models.Model):
     status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.NEW)
     response = models.TextField("Ответ", blank=True)
     created_at = models.DateTimeField("Создано", auto_now_add=True)
-    processed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Обработал")
+    processed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name="Обработал",
+    )
 
     class Meta:
         ordering = ["-created_at"]
@@ -406,7 +543,13 @@ class Feedback(models.Model):
 
 
 class AuditLog(models.Model):
-    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Пользователь")
+    user = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name="Пользователь",
+    )
     action = models.CharField("Действие", max_length=120)
     entity = models.CharField("Объект", max_length=120, blank=True)
     entity_id = models.CharField("ID объекта", max_length=40, blank=True)

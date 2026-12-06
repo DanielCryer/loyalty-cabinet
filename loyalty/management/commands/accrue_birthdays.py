@@ -18,6 +18,9 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         affected = accrue_birthday_bonus(dry_run=options["dry_run"])
         if options["dry_run"]:
-            self.stdout.write(f"Бонус будет начислен участникам: {affected}. Изменения не вносились.")
+            self.stdout.write(
+                f"Бонус будет начислен участникам: {affected}. "
+                "Изменения не вносились."
+            )
         else:
             self.stdout.write(f"Начисление выполнено. Участников обработано: {affected}.")

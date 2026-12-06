@@ -11,7 +11,11 @@ from .base import LoyaltyTestCase
 
 class PurchaseImportViewTests(LoyaltyTestCase):
     def upload(self, content):
-        return SimpleUploadedFile("purchases.csv", content.encode("utf-8-sig"), content_type="text/csv")
+        return SimpleUploadedFile(
+            "purchases.csv",
+            content.encode("utf-8-sig"),
+            content_type="text/csv",
+        )
 
     def _message_text(self, response):
         return " ".join(str(message) for message in get_messages(response.wsgi_request))

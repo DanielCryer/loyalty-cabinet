@@ -38,11 +38,23 @@ class CabinetRequestTests(LoyaltyTestCase):
         )
 
         self.assertFalse(self.profile.requests.exists())
-        self.assertIn("Недостаточно баллов", " ".join(str(m) for m in get_messages(response.wsgi_request)))
+        self.assertIn(
+            "Недостаточно баллов",
+            " ".join(str(m) for m in get_messages(response.wsgi_request)),
+        )
 
     def test_mark_notifications_read_updates_all_unread(self):
-        Notification.objects.create(user=self.participant, title="Первое", message="Текст 1")
-        Notification.objects.create(user=self.participant, title="Второе", message="Текст 2", is_read=True)
+        Notification.objects.create(
+            user=self.participant,
+            title="Первое",
+            message="Текст 1",
+        )
+        Notification.objects.create(
+            user=self.participant,
+            title="Второе",
+            message="Текст 2",
+            is_read=True,
+        )
         self.client.force_login(self.participant)
 
         response = self.client.post(reverse("loyalty:cabinet_notifications_read"), follow=True)

@@ -3,7 +3,15 @@
 from django.urls import reverse
 from django.utils import timezone
 
-from loyalty.models import News, ParticipantProfile, PointTransaction, Purchase, RedemptionRequest, StoreSettings, User
+from loyalty.models import (
+    News,
+    ParticipantProfile,
+    PointTransaction,
+    Purchase,
+    RedemptionRequest,
+    StoreSettings,
+    User,
+)
 from loyalty.services import add_bonus, create_redemption
 
 from .base import LoyaltyTestCase
@@ -103,7 +111,10 @@ class ParticipantViewTests(LoyaltyTestCase):
             {"type": PointTransaction.Type.BONUS},
         )
         self.assertEqual(filtered_history.status_code, 200)
-        self.assertEqual(list(filtered_history.context["page_obj"]), list(self.profile.transactions.all()))
+        self.assertEqual(
+            list(filtered_history.context["page_obj"]),
+            list(self.profile.transactions.all()),
+        )
 
         rewards = self.client.get(reverse("loyalty:cabinet_rewards"))
         self.assertEqual(rewards.status_code, 200)
@@ -142,7 +153,10 @@ class ManagementViewTests(LoyaltyTestCase):
         self.client.force_login(self.manager)
 
         response = self.client.post(
-            reverse("loyalty:manage_request_action", kwargs={"pk": approved.pk, "action": "approve"}),
+            reverse(
+                "loyalty:manage_request_action",
+                kwargs={"pk": approved.pk, "action": "approve"},
+            ),
             {"comment": "Одобрено"},
         )
         self.assertRedirects(response, reverse("loyalty:manage_requests"))
@@ -150,7 +164,10 @@ class ManagementViewTests(LoyaltyTestCase):
         self.assertEqual(approved.status, RedemptionRequest.Status.APPROVED)
 
         response = self.client.post(
-            reverse("loyalty:manage_request_action", kwargs={"pk": rejected.pk, "action": "reject"}),
+            reverse(
+                "loyalty:manage_request_action",
+                kwargs={"pk": rejected.pk, "action": "reject"},
+            ),
             {"comment": "Отклонено"},
         )
         self.assertRedirects(response, reverse("loyalty:manage_requests"))

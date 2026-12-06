@@ -7,7 +7,16 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from ..forms import FeedbackForm
-from ..models import FAQ, Level, News, ParticipantProfile, Promotion, Purchase, Reward, RewardCategory
+from ..models import (
+    FAQ,
+    Level,
+    News,
+    ParticipantProfile,
+    Promotion,
+    Purchase,
+    Reward,
+    RewardCategory,
+)
 from ..services import log_action, site_settings
 
 
@@ -36,7 +45,11 @@ def about(request):
 
 
 def how_it_works(request):
-    return render(request, "public/how_it_works.html", {"crumbs": _crumbs(("Как участвовать", None))})
+    return render(
+        request,
+        "public/how_it_works.html",
+        {"crumbs": _crumbs(("Как участвовать", None))},
+    )
 
 
 def levels(request):
@@ -70,13 +83,21 @@ def rewards(request):
 
 def promotions(request):
     items = Promotion.objects.filter(is_active=True)
-    return render(request, "public/promotions.html", {"promotions": items, "crumbs": _crumbs(("Акции", None))})
+    return render(
+        request,
+        "public/promotions.html",
+        {"promotions": items, "crumbs": _crumbs(("Акции", None))},
+    )
 
 
 def news_list(request):
     qs = News.objects.filter(is_published=True)
     page = Paginator(qs, 6).get_page(request.GET.get("page"))
-    return render(request, "public/news_list.html", {"page_obj": page, "crumbs": _crumbs(("Новости", None))})
+    return render(
+        request,
+        "public/news_list.html",
+        {"page_obj": page, "crumbs": _crumbs(("Новости", None))},
+    )
 
 
 def news_detail(request, slug):
@@ -89,22 +110,40 @@ def news_detail(request, slug):
 
 
 def faq(request):
-    return render(request, "public/faq.html", {"items": FAQ.objects.filter(is_published=True), "crumbs": _crumbs(("FAQ", None))})
+    return render(
+        request,
+        "public/faq.html",
+        {"items": FAQ.objects.filter(is_published=True), "crumbs": _crumbs(("FAQ", None))},
+    )
 
 
 def contacts(request):
-    return render(request, "public/contacts.html", {"site": site_settings(), "crumbs": _crumbs(("Контакты", None))})
+    return render(
+        request,
+        "public/contacts.html",
+        {"site": site_settings(), "crumbs": _crumbs(("Контакты", None))},
+    )
 
 
 @require_http_methods(["GET", "POST"])
 def feedback(request):
     initial = {}
     if request.user.is_authenticated:
-        initial = {"name": request.user.full_name, "email": request.user.email, "phone": request.user.phone}
+        initial = {
+            "name": request.user.full_name,
+            "email": request.user.email,
+            "phone": request.user.phone,
+        }
     form = FeedbackForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         obj = form.save()
-        log_action(request.user, "Отправлено обращение", "Feedback", obj.pk, ip=request.META.get("REMOTE_ADDR"))
+        log_action(
+            request.user,
+            "Отправлено обращение",
+            "Feedback",
+            obj.pk,
+            ip=request.META.get("REMOTE_ADDR"),
+        )
         messages.success(request, "Спасибо! Обращение отправлено, менеджер свяжется с вами.")
         return redirect("loyalty:feedback")
     return render(
@@ -115,7 +154,11 @@ def feedback(request):
 
 
 def privacy(request):
-    return render(request, "public/privacy.html", {"crumbs": _crumbs(("Политика обработки данных", None))})
+    return render(
+        request,
+        "public/privacy.html",
+        {"crumbs": _crumbs(("Политика обработки данных", None))},
+    )
 
 
 def help_page(request):

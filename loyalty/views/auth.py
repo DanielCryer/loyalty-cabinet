@@ -29,9 +29,19 @@ def register(request):
 
             add_bonus(profile, settings_obj.welcome_bonus, "Приветственный бонус", user)
         notify(user, "Добро пожаловать!", "Карта лояльности создана. Начинайте копить баллы.")
-        log_action(user, "Регистрация участника", "ParticipantProfile", profile.pk, ip=request.META.get("REMOTE_ADDR"))
+        log_action(
+            user,
+            "Регистрация участника",
+            "ParticipantProfile",
+            profile.pk,
+            ip=request.META.get("REMOTE_ADDR"),
+        )
         login(request, user)
-        messages.success(request, f"Добро пожаловать, {user.first_name or user.username}! Карта {profile.card_number} создана.")
+        messages.success(
+            request,
+            f"Добро пожаловать, {user.first_name or user.username}! "
+            f"Карта {profile.card_number} создана.",
+        )
         return redirect("loyalty:cabinet_dashboard")
     return render(request, "auth/register.html", {"form": form, "crumbs": [("Регистрация", None)]})
 

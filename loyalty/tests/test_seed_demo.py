@@ -25,13 +25,21 @@ class SeedDemoTests(TestCase):
             },
         )
         participant_requests = [
-            request_obj for request_obj in requests if request_obj.participant.user.username == "participant"
+            request_obj
+            for request_obj in requests
+            if request_obj.participant.user.username == "participant"
         ]
         self.assertGreaterEqual(len(participant_requests), 2)
-        self.assertIn(RedemptionRequest.Status.NEW, {request_obj.status for request_obj in participant_requests})
+        self.assertIn(
+            RedemptionRequest.Status.NEW,
+            {request_obj.status for request_obj in participant_requests},
+        )
         request_ids = sorted(request_obj.pk for request_obj in requests)
 
         call_command("seed_demo", stdout=StringIO())
 
         self.assertEqual(RedemptionRequest.objects.count(), 7)
-        self.assertEqual(sorted(RedemptionRequest.objects.values_list("pk", flat=True)), request_ids)
+        self.assertEqual(
+            sorted(RedemptionRequest.objects.values_list("pk", flat=True)),
+            request_ids,
+        )

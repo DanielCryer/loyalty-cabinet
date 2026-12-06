@@ -29,6 +29,9 @@ def site_context(request):
         "site": site,
         "menu_items": MENU,
         "unread_notifications": unread,
-        "is_manager": request.user.is_authenticated and request.user.role in (User.Role.MANAGER, User.Role.ADMIN),
+        "is_manager": (
+            request.user.is_authenticated
+            and request.user.role in (User.Role.MANAGER, User.Role.ADMIN)
+        ),
         "is_admin": request.user.is_authenticated and request.user.role == User.Role.ADMIN,
     }

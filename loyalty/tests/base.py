@@ -61,7 +61,10 @@ class LoyaltyTestCase(TestCase):
             level=cls.bronze,
             consent_pd=True,
         )
-        cls.reward_category = RewardCategory.objects.create(name="Сертификаты", slug="certificates")
+        cls.reward_category = RewardCategory.objects.create(
+            name="Сертификаты",
+            slug="certificates",
+        )
         cls.reward = Reward.objects.create(
             category=cls.reward_category,
             name="Сертификат 500 ₽",
