@@ -93,6 +93,14 @@ class RegistrationViewTests(LoyaltyTestCase):
 
 
 class ParticipantViewTests(LoyaltyTestCase):
+    def test_cabinet_pages_show_breadcrumbs(self):
+        self.client.force_login(self.participant)
+
+        response = self.client.get(reverse("loyalty:cabinet_history"))
+
+        self.assertContains(response, "Хлебные крошки")
+        self.assertContains(response, "История баллов")
+
     def test_participant_sees_dashboard_history_and_rewards(self):
         add_bonus(self.profile, 250, "Тестовое начисление", self.manager)
         self.client.force_login(self.participant)

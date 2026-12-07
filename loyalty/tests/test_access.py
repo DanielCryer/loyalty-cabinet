@@ -2,6 +2,8 @@
 
 from django.urls import reverse
 
+from loyalty.models import Level
+
 from .base import LoyaltyTestCase
 
 
@@ -31,13 +33,23 @@ class AccessTests(LoyaltyTestCase):
 
     def test_manager_cannot_open_admin_settings(self):
         self.client.force_login(self.manager)
+        level = Level.objects.first()
 
-        response = self.client.get(reverse("loyalty:manage_settings"))
-
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.client.get(reverse("loyalty:manage_settings")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("loyalty:manage_level_create")).status_code, 403)
+        self.assertEqual(
+            self.client.get(reverse("loyalty:manage_level_edit", args=[level.pk])).status_code,
+            403,
+        )
 
     def test_admin_can_open_management_and_settings(self):
         self.client.force_login(self.admin)
+        level = Level.objects.first()
 
         self.assertEqual(self.client.get(reverse("loyalty:manage_dashboard")).status_code, 200)
         self.assertEqual(self.client.get(reverse("loyalty:manage_settings")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("loyalty:manage_level_create")).status_code, 200)
+        self.assertEqual(
+            self.client.get(reverse("loyalty:manage_level_edit", args=[level.pk])).status_code,
+            200,
+        )

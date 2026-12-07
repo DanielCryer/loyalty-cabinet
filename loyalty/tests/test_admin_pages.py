@@ -30,6 +30,24 @@ class AdminPageTests(LoyaltyTestCase):
                 self.assertContains(response, reverse("loyalty:manage_audit"))
                 self.assertContains(response, reverse("loyalty:manage_notifications"))
 
+    def test_admin_pages_show_breadcrumbs_and_content(self):
+        self.client.force_login(self.admin)
+        AuditLog.objects.create(
+            user=self.admin,
+            action="Проверочное действие",
+            entity="Purchase",
+            entity_id="42",
+        )
+
+        audit = self.client.get(reverse("loyalty:manage_audit"))
+        self.assertContains(audit, "Хлебные крошки")
+        self.assertContains(audit, "Проверочное действие")
+
+        mailing = self.client.get(reverse("loyalty:manage_notifications"))
+        self.assertContains(mailing, "Хлебные крошки")
+        self.assertContains(mailing, 'name="title"')
+        self.assertContains(mailing, 'name="audience"')
+
     def test_audit_search_by_action_entity_and_user(self):
         login = AuditLog.objects.create(
             user=self.admin,
