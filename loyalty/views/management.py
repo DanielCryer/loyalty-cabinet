@@ -36,6 +36,7 @@ from ..models import (
     Purchase,
     RedemptionRequest,
     Reward,
+    RewardCategory,
     User,
 )
 from ..services import (
@@ -265,12 +266,24 @@ def purchase_import(request):
 
 @manager_required
 def rewards_manage(request):
+    query = request.GET.get("q", "").strip()
+    category = request.GET.get("category", "").strip()
     qs = Reward.objects.select_related("category")
+    if query:
+        qs = qs.filter(Q(name__icontains=query) | Q(description__icontains=query))
+    if category:
+        qs = qs.filter(category__slug=category)
     page = Paginator(qs, 20).get_page(request.GET.get("page"))
     return render(
         request,
         "management/rewards.html",
-        {"page_obj": page, "crumbs": _manage_crumbs(("Награды", None))},
+        {
+            "page_obj": page,
+            "categories": RewardCategory.objects.all(),
+            "query": query,
+            "active_category": category,
+            "crumbs": _manage_crumbs(("Награды", None)),
+        },
     )
 
 
@@ -374,13 +387,22 @@ def requests_bulk(request):
 
 @manager_required
 def content(request):
+    query = request.GET.get("q", "").strip()
+    news = News.objects.all()
+    faq = FAQ.objects.all()
+    promotions = Promotion.objects.all()
+    if query:
+        news = news.filter(Q(title__icontains=query) | Q(body__icontains=query))
+        faq = faq.filter(Q(question__icontains=query) | Q(answer__icontains=query))
+        promotions = promotions.filter(Q(title__icontains=query) | Q(body__icontains=query))
     return render(
         request,
         "management/content.html",
         {
-            "news": News.objects.all()[:20],
-            "faq": FAQ.objects.all()[:20],
-            "promotions": Promotion.objects.all()[:20],
+            "news": news[:20],
+            "faq": faq[:20],
+            "promotions": promotions[:20],
+            "query": query,
             "crumbs": _manage_crumbs(("Контент", None)),
         },
     )

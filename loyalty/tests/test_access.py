@@ -53,3 +53,26 @@ class AccessTests(LoyaltyTestCase):
             self.client.get(reverse("loyalty:manage_level_edit", args=[level.pk])).status_code,
             200,
         )
+
+
+class LoginRedirectTests(LoyaltyTestCase):
+    def test_external_next_is_ignored(self):
+        response = self.client.post(
+            f"{reverse('loyalty:login')}?next=https://example.org/phishing",
+            {"username": "participant", "password": "Participant12345"},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("loyalty:after_login"),
+            fetch_redirect_response=False,
+        )
+
+    def test_local_next_is_honoured(self):
+        target = reverse("loyalty:cabinet_history")
+        response = self.client.post(
+            f"{reverse('loyalty:login')}?next={target}",
+            {"username": "participant", "password": "Participant12345"},
+        )
+
+        self.assertRedirects(response, target)

@@ -9,6 +9,18 @@
     </div>
     <a class="btn btn-sm btn-brand" href="{% url 'loyalty:manage_reward_create' %}"><i class="bi bi-plus-lg"></i> Новая награда</a>
 </div>
+<form class="row g-2 mb-3" method="get">
+    <div class="col-auto"><input class="form-control form-control-sm" name="q" value="{{ query }}" placeholder="Поиск"></div>
+    <div class="col-auto">
+        <select class="form-select form-select-sm" name="category">
+            <option value="">Все категории</option>
+            {% for category in categories %}
+                <option value="{{ category.slug }}" {% if active_category == category.slug %}selected{% endif %}>{{ category.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-auto"><button class="btn btn-sm btn-brand" type="submit">Найти</button></div>
+</form>
 <div class="card">
     <div class="card-body p-0">
         <div class="table-responsive">

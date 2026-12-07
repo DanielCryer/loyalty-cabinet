@@ -48,6 +48,19 @@ class AdminPageTests(LoyaltyTestCase):
         self.assertContains(mailing, 'name="title"')
         self.assertContains(mailing, 'name="audience"')
 
+    def test_rewards_and_content_search_filter_lists(self):
+        self.client.force_login(self.manager)
+        News.objects.create(title="Уникальная новость", slug="unique-news", body="Текст")
+
+        rewards = self.client.get(reverse("loyalty:manage_rewards"), {"q": "нет-такой-награды"})
+        self.assertNotContains(rewards, self.reward.name)
+
+        content = self.client.get(reverse("loyalty:manage_content"), {"q": "Уникальная новость"})
+        self.assertContains(content, "Уникальная новость")
+
+        content = self.client.get(reverse("loyalty:manage_content"), {"q": "нет-такого-контента"})
+        self.assertNotContains(content, "Уникальная новость")
+
     def test_audit_search_by_action_entity_and_user(self):
         login = AuditLog.objects.create(
             user=self.admin,
