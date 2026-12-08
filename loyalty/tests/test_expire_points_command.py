@@ -1,4 +1,4 @@
-"""Тесты management-команды сгорания баллов."""
+"""Тесты консольной команды expire_points: сгорание баллов."""
 
 from datetime import timedelta
 from io import StringIO
