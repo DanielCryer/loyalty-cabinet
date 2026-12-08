@@ -48,7 +48,7 @@ def log_action(
             details=details,
             ip=ip,
         )
-    except Exception:  # noqa: BLE001 - журнал не должен ронять бизнес-операцию
+    except Exception:  # noqa: BLE001 - журнал не должен прерывать бизнес-операцию
         pass
 
 
@@ -426,7 +426,7 @@ def import_purchases_csv(uploaded_file, user=None) -> tuple[int, list[tuple[int,
             created += 1
         except ParticipantProfile.DoesNotExist:
             errors.append((line_no, f"карта {card or '—'} не найдена"))
-        except Exception as exc:  # noqa: BLE001 - строка импорта не должна ронять весь файл
+        except Exception as exc:  # noqa: BLE001 - строка импорта не должна прерывать весь файл
             errors.append((line_no, str(exc)))
     log_action(user, "Импорт покупок", details=f"создано {created}, ошибок {len(errors)}")
     return created, errors
