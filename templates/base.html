@@ -37,7 +37,7 @@
                     {% endfor %}
                 </ul>
                 {% endif %}
-                <div class="navbar-actions d-flex align-items-center gap-2 flex-nowrap">
+                <div class="navbar-actions d-flex align-items-center gap-2 flex-nowrap ms-xxl-auto">
                     {% if user.is_authenticated %}
                         {% if user.role == 'participant' %}
                             <a class="btn btn-sm btn-light" href="{% url 'loyalty:cabinet_dashboard' %}">
