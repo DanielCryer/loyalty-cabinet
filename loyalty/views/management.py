@@ -232,7 +232,15 @@ def purchase_cancel(request, pk):
     except ValidationError as exc:
         messages.error(request, exc.messages[0])
     else:
-        messages.success(request, "Покупка отменена, баллы сторнированы.")
+        profile = ParticipantProfile.objects.get(pk=purchase.participant_id)
+        if profile.points_balance < 0:
+            messages.warning(
+                request,
+                f"Покупка отменена, но баланс участника ушёл в минус: "
+                f"{profile.points_balance} баллов (отрицательный баланс).",
+            )
+        else:
+            messages.success(request, "Покупка отменена, баллы сторнированы.")
     return redirect("loyalty:manage_purchases")
 
 

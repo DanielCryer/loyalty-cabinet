@@ -1,5 +1,7 @@
 """Тесты HTML-представлений и пользовательских сценариев."""
 
+from datetime import timedelta
+from decimal import Decimal
 from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
@@ -15,7 +17,12 @@ from loyalty.models import (
     StoreSettings,
     User,
 )
-from loyalty.services import add_bonus, create_redemption
+from loyalty.services import (
+    accrue_for_purchase,
+    add_bonus,
+    approve_redemption,
+    create_redemption,
+)
 
 from .base import LoyaltyTestCase
 
@@ -283,3 +290,32 @@ class ManagementViewTests(LoyaltyTestCase):
         self.assertContains(response, 'data-max-spend-percent="50"')
         self.assertContains(response, 'data-balance="250"')
         self.assertContains(response, "Выставить максимум")
+
+    def test_manager_cancels_purchase_with_negative_balance_gets_warning(self):
+        purchase = Purchase.objects.create(
+            participant=self.profile,
+            receipt_number="VIEW-CANCEL",
+            amount=Decimal("1000.00"),
+            purchased_at=timezone.now() - timedelta(days=1),
+            created_by=self.manager,
+        )
+        accrue_for_purchase(purchase, self.manager)
+        self.reward.cost_points = 20
+        self.reward.save(update_fields=["cost_points"])
+        request_obj = create_redemption(self.profile, self.reward)
+        approve_redemption(request_obj, self.manager)
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.points_balance, 10)
+        self.client.force_login(self.manager)
+
+        response = self.client.post(
+            reverse("loyalty:manage_purchase_cancel", kwargs={"pk": purchase.pk}),
+            follow=True,
+        )
+
+        self.assertRedirects(response, reverse("loyalty:manage_purchases"))
+        self.assertContains(response, "отрицательн")
+        self.assertContains(response, "alert-warning")
+        self.assertContains(response, "-20")
+        purchase.refresh_from_db()
+        self.assertEqual(purchase.status, Purchase.Status.CANCELLED)

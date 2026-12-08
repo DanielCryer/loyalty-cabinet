@@ -67,7 +67,27 @@ class PurchaseServiceTests(LoyaltyTestCase):
         self.assertEqual(tx.points, -30)
         self.assertEqual(tx.balance_after, 0)
 
-    def test_reverse_purchase_rejects_negative_balance(self):
+    def test_purchase_cannot_be_cancelled_twice(self):
+        purchase = self.make_purchase()
+        accrue_for_purchase(purchase, self.manager)
+        reverse_purchase(purchase, self.manager)
+        self.profile.refresh_from_db()
+        balance = self.profile.points_balance
+        reversals = self.profile.transactions.filter(
+            type=PointTransaction.Type.REVERSAL
+        ).count()
+
+        with self.assertRaisesMessage(ValidationError, "Покупка уже отменена"):
+            reverse_purchase(purchase, self.manager)
+
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.points_balance, balance)
+        self.assertEqual(
+            self.profile.transactions.filter(type=PointTransaction.Type.REVERSAL).count(),
+            reversals,
+        )
+
+    def test_reverse_purchase_allows_negative_balance(self):
         purchase = self.make_purchase()
         accrue_for_purchase(purchase, self.manager)
         self.reward.cost_points = 20
@@ -77,15 +97,46 @@ class PurchaseServiceTests(LoyaltyTestCase):
         self.profile.refresh_from_db()
         self.assertEqual(self.profile.points_balance, 10)
 
-        with self.assertRaisesMessage(ValidationError, "Нельзя отменить покупку"):
-            reverse_purchase(purchase, self.manager)
+        points = reverse_purchase(purchase, self.manager)
 
         purchase.refresh_from_db()
         self.profile.refresh_from_db()
-        self.assertEqual(purchase.status, Purchase.Status.CONFIRMED)
-        self.assertEqual(self.profile.points_balance, 10)
-        self.assertFalse(
-            self.profile.transactions.filter(type=PointTransaction.Type.REVERSAL).exists()
+        self.assertEqual(points, 30)
+        self.assertEqual(purchase.status, Purchase.Status.CANCELLED)
+        self.assertEqual(self.profile.points_balance, -20)
+        self.assertEqual(self.profile.total_spent, Decimal("0.00"))
+        tx = self.profile.transactions.get(type=PointTransaction.Type.REVERSAL)
+        self.assertEqual(tx.points, -30)
+        self.assertEqual(tx.balance_after, -20)
+        notification = self.participant.notifications.get(title="Покупка отменена")
+        self.assertIn("минус", notification.message)
+        self.assertIn("-20", notification.message)
+
+    def test_reverse_purchase_returns_spent_points_and_reverses_accrual(self):
+        self.profile.points_balance = 500
+        self.profile.save(update_fields=["points_balance", "updated_at"])
+        purchase = self.make_purchase(receipt="SPEND-007")
+        purchase.points_spent = 200
+        purchase.save(update_fields=["points_spent"])
+        self.assertEqual(accrue_for_purchase(purchase, self.manager), 24)
+
+        points = reverse_purchase(purchase, self.manager)
+
+        purchase.refresh_from_db()
+        self.profile.refresh_from_db()
+        self.assertEqual(points, 24)
+        self.assertEqual(purchase.status, Purchase.Status.CANCELLED)
+        self.assertEqual(self.profile.points_balance, 500)
+        self.assertEqual(self.profile.total_spent, Decimal("0.00"))
+        reversals = self.profile.transactions.filter(
+            purchase=purchase, type=PointTransaction.Type.REVERSAL
+        )
+        self.assertEqual(reversals.count(), 2)
+        returned = reversals.get(points=200)
+        self.assertEqual(returned.reason, f"Возврат баллов по чеку {purchase.receipt_number}")
+        storno = reversals.get(points=-24)
+        self.assertEqual(
+            storno.reason, f"Сторно начисления по чеку {purchase.receipt_number}"
         )
 
     def test_level_is_recalculated_after_accrual_and_reversal(self):

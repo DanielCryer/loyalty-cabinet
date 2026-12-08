@@ -115,10 +115,11 @@ def _change_balance(
     user,
     purchase=None,
     redemption=None,
+    allow_negative=False,
 ):
     """Меняет баланс и создаёт операцию. Вызывается внутри atomic-блока."""
     new_balance = profile.points_balance + points
-    if new_balance < 0:
+    if new_balance < 0 and not allow_negative:
         raise ValidationError("Недостаточно баллов на балансе для этой операции.")
     profile.points_balance = new_balance
     profile.save(update_fields=["points_balance", "updated_at"])
@@ -196,37 +197,57 @@ def accrue_for_purchase(purchase: Purchase, user=None) -> int:
 
 
 def reverse_purchase(purchase: Purchase, user=None) -> int:
-    """Сторнирует покупку. Баланс не может стать отрицательным."""
+    """Отменяет покупку: зачисляет обратно списанные баллы, сторнирует начисленные.
+
+    Возвращает число начисленных баллов (points_accrued), не списанных.
+    """
     with transaction.atomic():
         purchase = Purchase.objects.select_for_update().get(pk=purchase.pk)
         if purchase.status != Purchase.Status.CONFIRMED:
             raise ValidationError("Покупка уже отменена.")
         profile = ParticipantProfile.objects.select_for_update().get(pk=purchase.participant_id)
+        spent = purchase.points_spent or 0
         points = purchase.points_accrued
-        if points and profile.points_balance < points:
-            raise ValidationError(
-                "Нельзя отменить покупку: участник уже потратил начисленные баллы. "
-                "Сначала скорректируйте баланс вручную."
+        if spent:
+            _change_balance(
+                profile,
+                spent,
+                PointTransaction.Type.REVERSAL,
+                f"Возврат баллов по чеку {purchase.receipt_number}",
+                user,
+                purchase=purchase,
             )
         if points:
             _change_balance(
                 profile,
                 -points,
                 PointTransaction.Type.REVERSAL,
-                f"Отмена покупки по чеку {purchase.receipt_number}",
+                f"Сторно начисления по чеку {purchase.receipt_number}",
                 user,
                 purchase=purchase,
+                allow_negative=True,
             )
         purchase.status = Purchase.Status.CANCELLED
         purchase.save(update_fields=["status"])
         recalculate_level(profile)
+        balance = profile.points_balance
+        if balance < 0:
+            balance_text = f"Баланс ушёл в минус: {balance} баллов."
+        else:
+            balance_text = f"Баланс: {balance} баллов."
         notify(
             profile.user,
             "Покупка отменена",
-            f"Покупка по чеку {purchase.receipt_number} отменена, баллы сторнированы.",
+            f"Покупка по чеку {purchase.receipt_number} отменена. {balance_text}",
             "/cabinet/history/",
         )
-        log_action(user, "Отмена покупки", "Purchase", purchase.pk, f"-{points} баллов")
+        log_action(
+            user,
+            "Отмена покупки",
+            "Purchase",
+            purchase.pk,
+            f"Возврат {spent} баллов, сторно {points} баллов, баланс {balance}",
+        )
         return points
 
 
