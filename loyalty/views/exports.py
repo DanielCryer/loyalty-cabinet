@@ -77,7 +77,7 @@ def build_purchases_report(user=None):
     wb = Workbook()
     ws = wb.active
     ws.title = "Покупки"
-    ws.append(["Дата", "Чек", "Участник", "Карта", "Сумма", "Баллы", "Статус"])
+    ws.append(["Дата", "Чек", "Участник", "Карта", "Сумма", "Списано", "Баллы", "Статус"])
     for purchase in Purchase.objects.select_related("participant__user").order_by("-purchased_at"):
         ws.append(
             [
@@ -86,11 +86,12 @@ def build_purchases_report(user=None):
                 purchase.participant.user.full_name,
                 purchase.participant.card_number,
                 float(purchase.amount),
+                purchase.points_spent,
                 purchase.points_accrued,
                 purchase.get_status_display(),
             ]
         )
-    _style_sheet(ws, [18, 16, 30, 14, 14, 10, 14])
+    _style_sheet(ws, [18, 16, 30, 14, 14, 12, 10, 14])
     return _file_response(wb, "purchases.xlsx")
 
 

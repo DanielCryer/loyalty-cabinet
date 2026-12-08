@@ -27,6 +27,21 @@ from loyalty.services import (
 from .base import LoyaltyTestCase
 
 
+def create_spent_purchase(profile, manager, receipt):
+    profile.points_balance = 500
+    profile.save(update_fields=["points_balance", "updated_at"])
+    purchase = Purchase.objects.create(
+        participant=profile,
+        receipt_number=receipt,
+        amount=Decimal("1000.00"),
+        points_spent=200,
+        purchased_at=timezone.now() - timedelta(days=1),
+        created_by=manager,
+    )
+    accrue_for_purchase(purchase, manager)
+    return purchase
+
+
 class PublicViewTests(LoyaltyTestCase):
     def test_public_pages_return_nonempty_pages(self):
         news = News.objects.create(
@@ -137,6 +152,22 @@ class ParticipantViewTests(LoyaltyTestCase):
         rewards = self.client.get(reverse("loyalty:cabinet_rewards"))
         self.assertEqual(rewards.status_code, 200)
         self.assertContains(rewards, self.reward.name)
+
+    def test_history_shows_spending_with_negative_points_and_reason(self):
+        create_spent_purchase(self.profile, self.manager, "VIEW-HIST")
+        self.client.force_login(self.participant)
+
+        response = self.client.get(reverse("loyalty:cabinet_history"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Оплата баллами по чеку VIEW-HIST")
+        self.assertContains(response, "-200")
+        self.assertTrue(
+            any(
+                tx.type == PointTransaction.Type.SPENDING
+                for tx in response.context["page_obj"]
+            )
+        )
 
 
 class ManagementViewTests(LoyaltyTestCase):
@@ -319,3 +350,37 @@ class ManagementViewTests(LoyaltyTestCase):
         self.assertContains(response, "-20")
         purchase.refresh_from_db()
         self.assertEqual(purchase.status, Purchase.Status.CANCELLED)
+
+    def test_manager_sees_points_spent_in_purchases_list(self):
+        create_spent_purchase(self.profile, self.manager, "VIEW-SPENT")
+        self.client.force_login(self.manager)
+
+        response = self.client.get(reverse("loyalty:manage_purchases"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Списано")
+        self.assertContains(response, "VIEW-SPENT")
+        self.assertContains(response, '<td class="text-end">200</td>')
+
+    def test_participant_detail_shows_points_spent(self):
+        create_spent_purchase(self.profile, self.manager, "VIEW-DETAIL")
+        self.client.force_login(self.manager)
+
+        response = self.client.get(
+            reverse("loyalty:manage_participant", kwargs={"pk": self.profile.pk})
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Списано")
+        self.assertContains(response, "VIEW-DETAIL")
+        self.assertContains(response, '<td class="text-end">200</td>')
+
+    def test_dashboard_shows_points_spent_in_recent_purchases(self):
+        create_spent_purchase(self.profile, self.manager, "VIEW-DASH")
+        self.client.force_login(self.manager)
+
+        response = self.client.get(reverse("loyalty:manage_dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Списано")
+        self.assertContains(response, '<td class="text-end">200</td>')
