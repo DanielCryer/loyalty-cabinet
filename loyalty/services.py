@@ -446,6 +446,20 @@ def add_bonus(
         return tx
 
 
+def _parse_points_spent(raw) -> int:
+    """Баллы к списанию из CSV: пустое значение — 0, иначе целое неотрицательное."""
+    text = (raw or "").strip()
+    if not text:
+        return 0
+    try:
+        value = int(text)
+    except ValueError as exc:
+        raise ValueError("points_spent должен быть целым неотрицательным") from exc
+    if value < 0:
+        raise ValueError("points_spent должен быть целым неотрицательным")
+    return value
+
+
 def import_purchases_csv(uploaded_file, user=None) -> tuple[int, list[tuple[int, str]]]:
     """Импорт покупок из CSV. Возвращает число созданных и список ошибок."""
     raw = uploaded_file.read()
@@ -462,6 +476,7 @@ def import_purchases_csv(uploaded_file, user=None) -> tuple[int, list[tuple[int,
             receipt = (row.get("receipt_number") or "").strip()
             card = (row.get("card_number") or "").strip()
             amount = Decimal((row.get("amount") or "0").replace(",", ".").strip())
+            points_spent = _parse_points_spent(row.get("points_spent"))
             if not receipt or not card or amount <= 0:
                 raise ValueError("пустые обязательные поля или сумма ≤ 0")
             profile = ParticipantProfile.objects.get(card_number=card)
@@ -484,6 +499,7 @@ def import_purchases_csv(uploaded_file, user=None) -> tuple[int, list[tuple[int,
                     receipt_number=receipt,
                     purchased_at=purchased_at,
                     amount=amount,
+                    points_spent=points_spent,
                     comment=(row.get("comment") or "")[:255],
                     created_by=user if getattr(user, "is_authenticated", False) else None,
                 )
@@ -491,6 +507,8 @@ def import_purchases_csv(uploaded_file, user=None) -> tuple[int, list[tuple[int,
             created += 1
         except ParticipantProfile.DoesNotExist:
             errors.append((line_no, f"карта {card or '—'} не найдена"))
+        except ValidationError as exc:
+            errors.append((line_no, exc.messages[0]))
         except Exception as exc:  # noqa: BLE001 - строка импорта не должна прерывать весь файл
             errors.append((line_no, str(exc)))
     log_action(user, "Импорт покупок", details=f"создано {created}, ошибок {len(errors)}")

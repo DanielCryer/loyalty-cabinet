@@ -437,6 +437,89 @@ class CSVImportTests(LoyaltyTestCase):
         self.assertEqual(self.profile.points_balance, 45)
         self.assertEqual(self.profile.total_spent, Decimal("1500.50"))
 
+    def test_import_with_points_spent_spends_and_accrues_on_net(self):
+        self.profile.points_balance = 500
+        self.profile.save(update_fields=["points_balance", "updated_at"])
+        content = (
+            "receipt_number,card_number,amount,points_spent\n"
+            f"CSV-SPENT,{self.profile.card_number},1000,200\n"
+        )
+
+        created, errors = import_purchases_csv(self.upload(content), self.manager)
+
+        self.assertEqual(created, 1)
+        self.assertEqual(errors, [])
+        purchase = Purchase.objects.get(receipt_number="CSV-SPENT")
+        self.assertEqual(purchase.points_spent, 200)
+        self.assertEqual(purchase.points_accrued, 24)
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.points_balance, 324)
+        self.assertEqual(self.profile.total_spent, Decimal("1000.00"))
+        spending = self.profile.transactions.get(type=PointTransaction.Type.SPENDING)
+        self.assertEqual(spending.points, -200)
+        self.assertEqual(spending.purchase, purchase)
+        accrual = self.profile.transactions.get(type=PointTransaction.Type.ACCRUAL)
+        self.assertEqual(accrual.points, 24)
+
+    def test_import_without_points_spent_column_keeps_zero_spend(self):
+        content = (
+            "receipt_number,card_number,amount\n"
+            f"CSV-PLAIN,{self.profile.card_number},1000\n"
+        )
+
+        created, errors = import_purchases_csv(self.upload(content), self.manager)
+
+        self.assertEqual(created, 1)
+        self.assertEqual(errors, [])
+        purchase = Purchase.objects.get(receipt_number="CSV-PLAIN")
+        self.assertEqual(purchase.points_spent, 0)
+        self.assertEqual(purchase.points_accrued, 30)
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.points_balance, 30)
+        self.assertEqual(self.profile.total_spent, Decimal("1000.00"))
+        self.assertFalse(
+            self.profile.transactions.filter(type=PointTransaction.Type.SPENDING).exists()
+        )
+
+    def test_import_rejects_invalid_points_spent_and_continues(self):
+        self.profile.points_balance = 500
+        self.profile.save(update_fields=["points_balance", "updated_at"])
+        content = (
+            "receipt_number,card_number,amount,points_spent\n"
+            f"BAD-TEXT,{self.profile.card_number},100,abc\n"
+            f"BAD-NEG,{self.profile.card_number},100,-5\n"
+            f"OK-EMPTY,{self.profile.card_number},100,\n"
+        )
+
+        created, errors = import_purchases_csv(self.upload(content), self.manager)
+
+        self.assertEqual(created, 1)
+        self.assertEqual([line for line, _ in errors], [2, 3])
+        for _, message in errors:
+            self.assertIn("points_spent должен быть целым неотрицательным", message)
+        self.assertFalse(Purchase.objects.filter(receipt_number="BAD-TEXT").exists())
+        self.assertFalse(Purchase.objects.filter(receipt_number="BAD-NEG").exists())
+        ok = Purchase.objects.get(receipt_number="OK-EMPTY")
+        self.assertEqual(ok.points_spent, 0)
+
+    def test_import_reports_limit_error_and_rolls_back_row(self):
+        self.profile.points_balance = 500
+        self.profile.save(update_fields=["points_balance", "updated_at"])
+        content = (
+            "receipt_number,card_number,amount,points_spent\n"
+            f"CSV-OVER,{self.profile.card_number},1000,600\n"
+        )
+
+        created, errors = import_purchases_csv(self.upload(content), self.manager)
+
+        self.assertEqual(created, 0)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("доступно не более", errors[0][1])
+        self.assertFalse(Purchase.objects.filter(receipt_number="CSV-OVER").exists())
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.points_balance, 500)
+        self.assertFalse(self.profile.transactions.exists())
+
     def test_import_reports_row_errors_and_continues(self):
         Purchase.objects.create(
             participant=self.profile,

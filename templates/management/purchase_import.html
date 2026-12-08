@@ -6,7 +6,7 @@
     <div class="col-lg-6">
         <div class="card">
             <div class="card-body">
-                <p class="small text-muted">Колонки: <code>receipt_number</code>, <code>card_number</code>, <code>amount</code>, <code>purchased_at</code> (необязательно), <code>comment</code> (необязательно). Разделитель — запятая, кодировка UTF-8.</p>
+                <p class="small text-muted">Колонки: <code>receipt_number</code>, <code>card_number</code>, <code>amount</code>, <code>points_spent</code> (необязательно), <code>purchased_at</code> (необязательно), <code>comment</code> (необязательно). Разделитель — запятая, кодировка UTF-8.</p>
                 <form method="post" enctype="multipart/form-data">
                     {% csrf_token %}
                     {% include "partials/form_fields.html" %}
@@ -20,9 +20,9 @@
         <div class="card">
             <div class="card-body">
                 <div class="fw-semibold mb-2">Пример файла</div>
-                <pre class="bg-light p-3 rounded small mb-0">receipt_number,card_number,amount,purchased_at,comment
-1001,LP-000001,2450.00,2026-12-01T12:30,Покупка в магазине
-1002,LP-000002,890.50,,</pre>
+                <pre class="bg-light p-3 rounded small mb-0">receipt_number,card_number,amount,points_spent,purchased_at,comment
+1001,LP-000001,2450.00,200,2026-12-01T12:30,Покупка в магазине
+1002,LP-000002,890.50,,,</pre>
             </div>
         </div>
     </div>
