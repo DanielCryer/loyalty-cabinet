@@ -309,6 +309,7 @@ class ManagementViewTests(LoyaltyTestCase):
         self.assertEqual(settings_obj.welcome_bonus, 250)
         self.assertEqual(settings_obj.max_spend_percent, 40)
         self.assertContains(response, "Новый магазин")
+        self.client.logout()
         public_home = self.client.get(reverse("loyalty:home"))
         self.assertContains(public_home, "Новый магазин")
         self.assertContains(public_home, "#123456")

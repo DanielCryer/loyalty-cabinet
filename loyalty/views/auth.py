@@ -63,6 +63,8 @@ def login_view(request):
         else:
             login(request, user)
             log_action(user, "Вход в систему", ip=request.META.get("REMOTE_ADDR"))
+            if user.role in (User.Role.MANAGER, User.Role.ADMIN):
+                return redirect("loyalty:manage_dashboard")
             next_url = request.GET.get("next") or request.POST.get("next")
             if next_url and url_has_allowed_host_and_scheme(
                 next_url,
