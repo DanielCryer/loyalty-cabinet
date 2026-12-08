@@ -1,5 +1,8 @@
 """Тесты HTML-представлений и пользовательских сценариев."""
 
+from unittest.mock import patch
+
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
@@ -153,6 +156,36 @@ class ManagementViewTests(LoyaltyTestCase):
         self.assertEqual(self.profile.points_balance, 30)
         self.assertContains(response, "начислено 30 баллов")
 
+    def test_manager_creates_purchase_with_points_spent(self):
+        self.profile.points_balance = 500
+        self.profile.save(update_fields=["points_balance", "updated_at"])
+        self.client.force_login(self.manager)
+        purchased_at = timezone.localtime().strftime("%Y-%m-%dT%H:%M")
+
+        response = self.client.post(
+            reverse("loyalty:manage_purchase_create"),
+            {
+                "participant": self.profile.pk,
+                "receipt_number": "VIEW-002",
+                "purchased_at": purchased_at,
+                "amount": "1000.00",
+                "points_spent": "200",
+                "comment": "Оплата баллами",
+            },
+            follow=True,
+        )
+
+        self.assertRedirects(response, reverse("loyalty:manage_purchases"))
+        purchase = Purchase.objects.get(receipt_number="VIEW-002")
+        self.profile.refresh_from_db()
+        self.assertEqual(purchase.points_spent, 200)
+        self.assertEqual(purchase.points_accrued, 24)
+        self.assertEqual(self.profile.points_balance, 324)
+        self.assertEqual(
+            self.profile.transactions.filter(type=PointTransaction.Type.SPENDING).count(),
+            1,
+        )
+
     def test_manager_processes_redemption_requests(self):
         self.profile.points_balance = 1000
         self.profile.save(update_fields=["points_balance", "updated_at"])
@@ -215,3 +248,38 @@ class ManagementViewTests(LoyaltyTestCase):
         public_home = self.client.get(reverse("loyalty:home"))
         self.assertContains(public_home, "Новый магазин")
         self.assertContains(public_home, "#123456")
+
+    def test_purchase_create_rolls_back_when_accrual_fails(self):
+        self.client.force_login(self.manager)
+        purchased_at = timezone.localtime().strftime("%Y-%m-%dT%H:%M")
+
+        with patch(
+            "loyalty.views.management.accrue_for_purchase",
+            side_effect=ValidationError("Сбой начисления"),
+        ):
+            response = self.client.post(
+                reverse("loyalty:manage_purchase_create"),
+                {
+                    "participant": self.profile.pk,
+                    "receipt_number": "VIEW-ROLLBACK",
+                    "purchased_at": purchased_at,
+                    "amount": "1000.00",
+                    "comment": "Через форму",
+                },
+            )
+
+        self.assertFalse(Purchase.objects.filter(receipt_number="VIEW-ROLLBACK").exists())
+        self.assertContains(response, "Сбой начисления")
+
+    def test_purchase_create_passes_max_spend_percent_to_template(self):
+        self.client.force_login(self.manager)
+        self.profile.points_balance = 250
+        self.profile.save(update_fields=["points_balance", "updated_at"])
+
+        response = self.client.get(reverse("loyalty:manage_purchase_create"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["max_spend_percent"], 50)
+        self.assertContains(response, 'data-max-spend-percent="50"')
+        self.assertContains(response, 'data-balance="250"')
+        self.assertContains(response, "Выставить максимум")

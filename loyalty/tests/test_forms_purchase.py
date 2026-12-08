@@ -6,7 +6,7 @@ from decimal import Decimal
 from django.utils import timezone
 
 from loyalty.forms import PurchaseForm
-from loyalty.models import Purchase
+from loyalty.models import Purchase, StoreSettings
 
 from .base import LoyaltyTestCase
 
@@ -22,6 +22,10 @@ class PurchaseFormTests(LoyaltyTestCase):
         }
         data.update(overrides)
         return data
+
+    def set_balance(self, points):
+        self.profile.points_balance = points
+        self.profile.save(update_fields=["points_balance", "updated_at"])
 
     def test_valid_form_creates_purchase(self):
         form = PurchaseForm(data=self.data())
@@ -67,3 +71,40 @@ class PurchaseFormTests(LoyaltyTestCase):
 
         self.assertFalse(form.is_valid())
         self.assertIn("amount", form.errors)
+
+    def test_points_spent_within_limit_is_saved(self):
+        self.set_balance(500)
+
+        form = PurchaseForm(data=self.data(points_spent="200"))
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.save().points_spent, 200)
+
+    def test_points_spent_above_balance_is_rejected(self):
+        self.set_balance(100)
+
+        form = PurchaseForm(data=self.data(points_spent="150"))
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("points_spent", form.errors)
+        self.assertIn("100", form.errors["points_spent"][0])
+
+    def test_points_spent_above_percent_limit_is_rejected(self):
+        self.set_balance(1000)
+
+        form = PurchaseForm(data=self.data(points_spent="501"))
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("points_spent", form.errors)
+        self.assertIn("500", form.errors["points_spent"][0])
+
+    def test_percent_limit_is_taken_from_store_settings(self):
+        self.set_balance(1000)
+        StoreSettings.objects.filter(pk=1).update(max_spend_percent=20)
+
+        form = PurchaseForm(data=self.data(points_spent="201"))
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("points_spent", form.errors)
+        self.assertIn("200", form.errors["points_spent"][0])
+        self.assertTrue(PurchaseForm(data=self.data(points_spent="200")).is_valid())

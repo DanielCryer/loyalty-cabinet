@@ -1,16 +1,105 @@
 {% extends "management/base_manage.html" %}
+{% load loyalty_extras %}
 {% block title %}Новая покупка — управление{% endblock %}
 {% block manage_content %}
 <h1 class="h3 mb-3">Новая покупка</h1>
 <div class="card">
     <div class="card-body">
-        <p class="text-muted small">Баллы начисляются автоматически по проценту текущего уровня участника. Номер чека должен быть уникальным.</p>
-        <form method="post" novalidate>
+        <p class="text-muted small">Баллы начисляются на сумму за вычетом оплаты баллами. Списать можно не более {{ max_spend_percent }}% от суммы и не больше баланса участника. Номер чека должен быть уникальным.</p>
+        <form method="post" novalidate id="purchase-form" data-max-spend-percent="{{ max_spend_percent }}">
             {% csrf_token %}
-            {% include "partials/form_fields.html" %}
+            {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.participant.id_for_label }}">{{ form.participant.label }}{% if form.participant.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+                {{ form.participant|add_class:"form-select" }}
+                <div class="form-text">Баланс выбранного участника: <strong id="participant-balance">0</strong> баллов.</div>
+                {% for error in form.participant.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.receipt_number.id_for_label }}">{{ form.receipt_number.label }}{% if form.receipt_number.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+                {{ form.receipt_number|add_class:"form-control" }}
+                {% for error in form.receipt_number.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.purchased_at.id_for_label }}">{{ form.purchased_at.label }}{% if form.purchased_at.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+                {{ form.purchased_at|add_class:"form-control" }}
+                {% for error in form.purchased_at.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.amount.id_for_label }}">{{ form.amount.label }}{% if form.amount.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+                {{ form.amount|add_class:"form-control" }}
+                {% for error in form.amount.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.points_spent.id_for_label }}">{{ form.points_spent.label }}</label>
+                <div class="input-group">
+                    {{ form.points_spent|add_class:"form-control" }}
+                    <button class="btn btn-outline-secondary" type="button" id="set-max-points">Выставить максимум</button>
+                </div>
+                <div class="form-text">Доступно к списанию: <strong id="max-points">0</strong> баллов — не более {{ max_spend_percent }}% от суммы и не больше баланса.</div>
+                {% for error in form.points_spent.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.comment.id_for_label }}">{{ form.comment.label }}</label>
+                {{ form.comment|add_class:"form-control" }}
+                {% for error in form.comment.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+
             <button class="btn btn-brand" type="submit">Сохранить и начислить</button>
             <a class="btn btn-outline-secondary" href="{% url 'loyalty:manage_purchases' %}">Отмена</a>
         </form>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const form = document.getElementById("purchase-form");
+    if (!form) {
+        return;
+    }
+    const percent = Number(form.dataset.maxSpendPercent) || 0;
+    const participant = document.getElementById("id_participant");
+    const amount = document.getElementById("id_amount");
+    const points = document.getElementById("id_points_spent");
+    const balanceOut = document.getElementById("participant-balance");
+    const maxOut = document.getElementById("max-points");
+    const setMaxButton = document.getElementById("set-max-points");
+
+    function currentBalance() {
+        const option = participant.options[participant.selectedIndex];
+        return option && option.dataset.balance ? Number(option.dataset.balance) : 0;
+    }
+
+    function maximum() {
+        const sum = Number(amount.value);
+        if (!isFinite(sum) || sum <= 0) {
+            return 0;
+        }
+        return Math.min(currentBalance(), Math.floor(sum * percent / 100));
+    }
+
+    function refresh() {
+        const max = maximum();
+        balanceOut.textContent = String(currentBalance());
+        maxOut.textContent = String(max);
+        points.max = String(max);
+    }
+
+    participant.addEventListener("change", refresh);
+    amount.addEventListener("input", refresh);
+    setMaxButton.addEventListener("click", function () {
+        points.value = String(maximum());
+        refresh();
+    });
+    refresh();
+})();
+</script>
 {% endblock %}

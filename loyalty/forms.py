@@ -16,6 +16,7 @@ from .models import (
     StoreSettings,
     User,
 )
+from .services import spend_percent_limit
 
 
 class RegisterForm(UserCreationForm):
@@ -90,24 +91,52 @@ class ProfileForm(forms.ModelForm):
         return profile
 
 
+class ParticipantBalanceSelect(forms.Select):
+    """Опции несут баланс, чтобы страница считала лимит без отдельного запроса."""
+
+    balance_map = None
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        if value and self.balance_map is not None:
+            option["attrs"]["data-balance"] = self.balance_map.get(str(value), 0)
+        return option
+
+
 class PurchaseForm(forms.ModelForm):
     class Meta:
         model = Purchase
-        fields = ("participant", "receipt_number", "purchased_at", "amount", "comment")
+        fields = (
+            "participant",
+            "receipt_number",
+            "purchased_at",
+            "amount",
+            "points_spent",
+            "comment",
+        )
+        labels = {"points_spent": "Списать баллов"}
         widgets = {
+            "participant": ParticipantBalanceSelect(),
             "purchased_at": forms.DateTimeInput(
                 attrs={"type": "datetime-local"},
                 format="%Y-%m-%dT%H:%M",
             ),
             "amount": forms.NumberInput(attrs={"step": "0.01", "min": "0.01"}),
+            "points_spent": forms.NumberInput(attrs={"min": "0", "step": "1"}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["participant"].queryset = (
+        participants = (
             ParticipantProfile.objects.select_related("user")
             .order_by("user__last_name")
         )
+        self.fields["participant"].queryset = participants
+        self.fields["participant"].widget.balance_map = {
+            str(pk): balance
+            for pk, balance in participants.values_list("pk", "points_balance")
+        }
+        self.fields["points_spent"].required = False
         if not self.initial.get("purchased_at"):
             self.initial["purchased_at"] = forms.DateTimeField().to_python(None)
 
@@ -119,6 +148,31 @@ class PurchaseForm(forms.ModelForm):
         if qs.exists():
             raise ValidationError("Покупка с таким номером чека уже существует.")
         return receipt
+
+    def clean(self):
+        cleaned_data = super().clean()
+        points_spent = cleaned_data.get("points_spent") or 0
+        cleaned_data["points_spent"] = points_spent
+        participant = cleaned_data.get("participant")
+        amount = cleaned_data.get("amount")
+        if participant is None or amount is None or points_spent <= 0:
+            return cleaned_data
+        settings_obj = StoreSettings.load()
+        percent_limit = spend_percent_limit(amount, settings_obj)
+        if points_spent > participant.points_balance:
+            self.add_error(
+                "points_spent",
+                f"Нельзя списать {points_spent} баллов: максимум по балансу — "
+                f"{participant.points_balance} баллов.",
+            )
+        elif points_spent > percent_limit:
+            self.add_error(
+                "points_spent",
+                f"Нельзя списать {points_spent} баллов: максимум по настройке "
+                f"{settings_obj.max_spend_percent}% от суммы {amount} ₽ — "
+                f"{percent_limit} баллов.",
+            )
+        return cleaned_data
 
 
 class CSVUploadForm(forms.Form):

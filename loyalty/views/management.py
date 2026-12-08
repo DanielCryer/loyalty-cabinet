@@ -5,6 +5,7 @@ from datetime import timedelta
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -40,6 +41,7 @@ from ..models import (
     User,
 )
 from ..services import (
+    accrue_for_purchase,
     add_bonus,
     approve_redemption,
     cancel_redemption,
@@ -195,13 +197,12 @@ def purchases(request):
 def purchase_create(request):
     form = PurchaseForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        purchase = form.save(commit=False)
-        purchase.created_by = request.user
-        purchase.save()
         try:
-            from ..services import accrue_for_purchase
-
-            points = accrue_for_purchase(purchase, request.user)
+            with transaction.atomic():
+                purchase = form.save(commit=False)
+                purchase.created_by = request.user
+                purchase.save()
+                points = accrue_for_purchase(purchase, request.user)
         except ValidationError as exc:
             messages.error(request, exc.messages[0])
         else:
@@ -212,6 +213,7 @@ def purchase_create(request):
         "management/purchase_form.html",
         {
             "form": form,
+            "max_spend_percent": site_settings().max_spend_percent,
             "title": "Новая покупка",
             "crumbs": _manage_crumbs(
                 ("Покупки", "/manage/purchases/"),

@@ -8,7 +8,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from loyalty.models import PointTransaction, Purchase, RedemptionRequest
+from loyalty.models import PointTransaction, Purchase, RedemptionRequest, StoreSettings
 from loyalty.services import (
     accrue_for_purchase,
     approve_redemption,
@@ -113,6 +113,126 @@ class PurchaseServiceTests(LoyaltyTestCase):
         self.profile.refresh_from_db()
         self.assertEqual(self.profile.points_balance, 30)
         self.assertEqual(self.profile.transactions.count(), 1)
+
+    def test_points_spent_creates_spending_and_accrues_on_net(self):
+        self.profile.points_balance = 500
+        self.profile.save(update_fields=["points_balance", "updated_at"])
+        purchase = self.make_purchase(receipt="SPEND-001")
+        purchase.points_spent = 200
+        purchase.save(update_fields=["points_spent"])
+
+        points = accrue_for_purchase(purchase, self.manager)
+
+        purchase.refresh_from_db()
+        self.profile.refresh_from_db()
+        self.assertEqual(points, 24)
+        self.assertEqual(purchase.points_accrued, 24)
+        self.assertEqual(self.profile.points_balance, 324)
+        self.assertEqual(self.profile.total_spent, Decimal("1000.00"))
+        spending = self.profile.transactions.get(type=PointTransaction.Type.SPENDING)
+        self.assertEqual(spending.points, -200)
+        self.assertEqual(spending.purchase, purchase)
+        accrual = self.profile.transactions.get(type=PointTransaction.Type.ACCRUAL)
+        self.assertEqual(accrual.points, 24)
+        self.assertEqual(accrual.purchase, purchase)
+
+    def test_repeated_processing_does_not_spend_twice(self):
+        self.profile.points_balance = 500
+        self.profile.save(update_fields=["points_balance", "updated_at"])
+        purchase = self.make_purchase(receipt="SPEND-002")
+        purchase.points_spent = 200
+        purchase.save(update_fields=["points_spent"])
+        accrue_for_purchase(purchase, self.manager)
+
+        with self.assertRaisesMessage(ValidationError, "уже начислены"):
+            accrue_for_purchase(purchase, self.manager)
+
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.points_balance, 324)
+        self.assertEqual(
+            self.profile.transactions.filter(type=PointTransaction.Type.SPENDING).count(),
+            1,
+        )
+
+    def test_zero_spent_repeat_does_not_spend_twice(self):
+        purchase = self.make_purchase(receipt="SPEND-003")
+        accrue_for_purchase(purchase, self.manager)
+
+        with self.assertRaisesMessage(ValidationError, "уже начислены"):
+            accrue_for_purchase(purchase, self.manager)
+
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.points_balance, 30)
+        self.assertFalse(
+            self.profile.transactions.filter(type=PointTransaction.Type.SPENDING).exists()
+        )
+
+    def test_locked_percent_limit_rejects_excess(self):
+        StoreSettings.objects.filter(pk=1).update(max_spend_percent=10)
+        self.profile.points_balance = 500
+        self.profile.save(update_fields=["points_balance", "updated_at"])
+        purchase = self.make_purchase(receipt="SPEND-004")
+        purchase.points_spent = 101
+        purchase.save(update_fields=["points_spent"])
+
+        with self.assertRaisesMessage(ValidationError, "доступно не более 100"):
+            accrue_for_purchase(purchase, self.manager)
+
+        purchase.refresh_from_db()
+        self.profile.refresh_from_db()
+        self.assertEqual(purchase.points_accrued, 0)
+        self.assertEqual(self.profile.points_balance, 500)
+        self.assertFalse(self.profile.transactions.exists())
+
+    def test_spending_above_balance_but_within_percent_is_rejected(self):
+        """Списание сверх баланса отклоняют, даже если оно меньше процентного лимита."""
+        self.profile.points_balance = 100
+        self.profile.save(update_fields=["points_balance", "updated_at"])
+        purchase = self.make_purchase(receipt="SPEND-005")
+        purchase.points_spent = 200
+        purchase.save(update_fields=["points_spent"])
+
+        with self.assertRaisesMessage(ValidationError, "доступно не более 100"):
+            accrue_for_purchase(purchase, self.manager)
+
+        purchase.refresh_from_db()
+        self.profile.refresh_from_db()
+        self.assertEqual(purchase.points_accrued, 0)
+        self.assertEqual(self.profile.points_balance, 100)
+        self.assertFalse(
+            self.profile.transactions.filter(
+                purchase=purchase,
+                type=PointTransaction.Type.SPENDING,
+            ).exists()
+        )
+
+    def test_spending_equal_to_balance_and_percent_limit_is_allowed(self):
+        """Границы включительны: списать можно ровно баланс и ровно процент от суммы."""
+        StoreSettings.objects.filter(pk=1).update(max_spend_percent=50)
+        self.profile.points_balance = 500
+        self.profile.save(update_fields=["points_balance", "updated_at"])
+        purchase = self.make_purchase(receipt="SPEND-006")
+        purchase.points_spent = 500
+        purchase.save(update_fields=["points_spent"])
+
+        points = accrue_for_purchase(purchase, self.manager)
+
+        purchase.refresh_from_db()
+        self.profile.refresh_from_db()
+        self.assertEqual(points, 15)
+        self.assertEqual(purchase.points_accrued, 15)
+        self.assertEqual(self.profile.total_spent, Decimal("1000.00"))
+        spending = self.profile.transactions.get(
+            purchase=purchase, type=PointTransaction.Type.SPENDING
+        )
+        self.assertEqual(spending.points, -500)
+        self.assertEqual(spending.balance_after, 0)
+        accrual = self.profile.transactions.get(
+            purchase=purchase, type=PointTransaction.Type.ACCRUAL
+        )
+        self.assertEqual(accrual.points, 15)
+        # После начисления на нетто-сумму итоговый баланс уже не нулевой.
+        self.assertEqual(self.profile.points_balance, 15)
 
     def test_duplicate_receipt_is_rejected_by_database(self):
         self.make_purchase(receipt="DUPLICATE")

@@ -30,6 +30,27 @@ def site_settings() -> StoreSettings:
     return StoreSettings.load()
 
 
+def spend_percent_limit(
+    amount: Decimal,
+    settings_obj: StoreSettings | None = None,
+) -> int:
+    """Максимум списания по проценту от суммы покупки, с округлением вниз."""
+    settings_obj = settings_obj or site_settings()
+    return int(
+        (amount * Decimal(settings_obj.max_spend_percent) / Decimal("100"))
+        .to_integral_value(rounding=ROUND_FLOOR)
+    )
+
+
+def max_points_to_spend(
+    amount: Decimal,
+    balance: int,
+    settings_obj: StoreSettings | None = None,
+) -> int:
+    """Меньшее из баланса и процентного лимита; отрицательным не бывает."""
+    return max(0, min(balance, spend_percent_limit(amount, settings_obj)))
+
+
 def log_action(
     user,
     action: str,
@@ -114,18 +135,41 @@ def _change_balance(
 
 
 def accrue_for_purchase(purchase: Purchase, user=None) -> int:
-    """Начисляет баллы за подтверждённую покупку по проценту уровня."""
+    """Списывает оплату баллами и начисляет баллы на сумму за вычетом списания."""
     with transaction.atomic():
+        settings_obj = site_settings()
         purchase = Purchase.objects.select_for_update().get(pk=purchase.pk)
         if purchase.status != Purchase.Status.CONFIRMED:
             raise ValidationError("Нельзя начислить баллы по отменённой покупке.")
-        if purchase.points_accrued:
-            raise ValidationError("Баллы по этой покупке уже начислены.")
+        already_processed = PointTransaction.objects.filter(
+            purchase=purchase,
+            type__in=[PointTransaction.Type.SPENDING, PointTransaction.Type.ACCRUAL],
+        ).exists()
+        if purchase.points_accrued or already_processed:
+            raise ValidationError("Баллы по этой покупке уже начислены или списаны.")
         profile = ParticipantProfile.objects.select_for_update().get(pk=purchase.participant_id)
+        spent = purchase.points_spent or 0
+        maximum = max_points_to_spend(purchase.amount, profile.points_balance, settings_obj)
+        if spent > maximum:
+            raise ValidationError(
+                f"Нельзя списать {spent} баллов по чеку {purchase.receipt_number}: "
+                f"доступно не более {maximum} (баланс {profile.points_balance}, "
+                f"лимит {settings_obj.max_spend_percent}% от суммы)."
+            )
+        if spent:
+            _change_balance(
+                profile,
+                -spent,
+                PointTransaction.Type.SPENDING,
+                f"Оплата баллами по чеку {purchase.receipt_number}",
+                user,
+                purchase=purchase,
+            )
         level = profile.level or Level.objects.order_by("min_spent").first()
         percent = level.accrual_percent if level else Decimal("3")
+        net_amount = max(Decimal("0"), purchase.amount - Decimal(spent))
         points = int(
-            (purchase.amount * percent / Decimal("100")).to_integral_value(
+            (net_amount * percent / Decimal("100")).to_integral_value(
                 rounding=ROUND_FLOOR
             )
         )
