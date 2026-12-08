@@ -15,6 +15,7 @@ from ..models import (
     Purchase,
     Reward,
     RewardCategory,
+    User,
 )
 from ..services import log_action, site_settings
 
@@ -66,6 +67,9 @@ def rewards(request):
         qs = qs.filter(category__slug=category)
     if query:
         qs = qs.filter(Q(name__icontains=query) | Q(description__icontains=query))
+    profile = None
+    if request.user.is_authenticated and request.user.role == User.Role.PARTICIPANT:
+        profile = ParticipantProfile.objects.filter(user=request.user).first()
     return render(
         request,
         "public/rewards.html",
@@ -74,6 +78,7 @@ def rewards(request):
             "categories": RewardCategory.objects.all(),
             "active_category": category,
             "query": query,
+            "profile": profile,
             "crumbs": _crumbs(("Награды", None)),
         },
     )

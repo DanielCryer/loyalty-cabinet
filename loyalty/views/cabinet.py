@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods, require_POST
 
 from ..decorators import participant_required
@@ -109,21 +110,47 @@ def rewards(request):
 
 
 @participant_required
-@require_POST
+@require_http_methods(["GET", "POST"])
 def request_reward(request, pk):
     profile = _profile(request)
     reward = get_object_or_404(Reward, pk=pk, is_active=True)
-    comment = request.POST.get("comment", "").strip()[:255]
-    try:
-        create_redemption(profile, reward, comment, request.user)
-    except ValidationError as exc:
-        messages.error(request, exc.messages[0])
-    else:
-        messages.success(
-            request,
-            f"Заявка на «{reward.name}» создана. Ожидайте решения менеджера.",
-        )
-    return redirect("loyalty:cabinet_rewards")
+    next_url = request.POST.get("next") or request.GET.get("next") or ""
+    comment = (request.POST.get("comment") or "").strip()[:255]
+    error = ""
+    if request.method == "POST":
+        try:
+            create_redemption(profile, reward, comment, request.user)
+        except ValidationError as exc:
+            error = exc.messages[0]
+            messages.error(request, error)
+        else:
+            messages.success(
+                request,
+                f"Заявка на «{reward.name}» создана. Ожидайте решения менеджера.",
+            )
+            if next_url and url_has_allowed_host_and_scheme(
+                next_url,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            ):
+                return redirect(next_url)
+            return redirect("loyalty:cabinet_rewards")
+    return render(
+        request,
+        "cabinet/reward_confirm.html",
+        {
+            "profile": profile,
+            "reward": reward,
+            "next": next_url,
+            "comment": comment,
+            "error": error,
+            "crumbs": [
+                ("Личный кабинет", "/cabinet/"),
+                ("Каталог наград", "/cabinet/rewards/"),
+                ("Подтверждение", None),
+            ],
+        },
+    )
 
 
 @participant_required

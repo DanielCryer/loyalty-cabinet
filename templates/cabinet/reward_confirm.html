@@ -1,0 +1,41 @@
+{% extends "cabinet/base_cabinet.html" %}
+{% load humanize %}
+{% block title %}Подтверждение заявки — {{ site.store_name }}{% endblock %}
+{% block cabinet_content %}
+<h1 class="h3 mb-1">Подтверждение заявки</h1>
+<p class="text-muted mb-3">Проверьте награду и подтвердите заявку.</p>
+<div class="card">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start gap-3">
+            <div>
+                <h2 class="h5 mb-1">{{ reward.name }}</h2>
+                <div class="small text-muted">{{ reward.category.name }}</div>
+                <p class="small text-muted mt-2 mb-0">{{ reward.description }}</p>
+            </div>
+            <span class="price">{{ reward.cost_points|intcomma }} баллов</span>
+        </div>
+        <hr>
+        <div class="row g-3 small">
+            <div class="col-md-6">Остаток награды: <strong>{{ reward.stock }}</strong></div>
+            <div class="col-md-6">Ваш баланс: <strong>{{ profile.points_balance|intcomma }} баллов</strong></div>
+        </div>
+        {% if error %}
+            <div class="alert alert-danger mt-3">{{ error }}</div>
+        {% elif reward.stock <= 0 %}
+            <div class="alert alert-warning mt-3">Награда закончилась — заявку создать нельзя.</div>
+        {% elif profile.points_balance < reward.cost_points %}
+            <div class="alert alert-warning mt-3">Недостаточно баллов на балансе.</div>
+        {% endif %}
+        <form method="post" class="mt-3">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next }}">
+            <div class="mb-3">
+                <label class="form-label" for="comment">Комментарий к заявке</label>
+                <textarea class="form-control" id="comment" name="comment" rows="3" maxlength="255">{{ comment }}</textarea>
+            </div>
+            <button class="btn btn-brand" type="submit" {% if reward.stock <= 0 %}disabled{% endif %}>Подтвердить заявку</button>
+            <a class="btn btn-outline-secondary" href="{% url 'loyalty:cabinet_rewards' %}">Вернуться в каталог</a>
+        </form>
+    </div>
+</div>
+{% endblock %}

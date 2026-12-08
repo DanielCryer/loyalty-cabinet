@@ -172,3 +172,127 @@ class CabinetSupportTests(LoyaltyTestCase):
         self.post_response(appeal, Feedback.Status.CLOSED, "Готово")
 
         self.assertFalse(Notification.objects.exists())
+
+
+class PublicRewardOrderTests(LoyaltyTestCase):
+    def set_balance(self, points):
+        self.profile.points_balance = points
+        self.profile.save(update_fields=["points_balance", "updated_at"])
+
+    def confirm_url(self):
+        return reverse("loyalty:cabinet_request_reward", kwargs={"pk": self.reward.pk})
+
+    def test_participant_orders_from_public_catalog_and_sees_requests(self):
+        self.set_balance(1000)
+        self.client.force_login(self.participant)
+        requests_url = reverse("loyalty:cabinet_requests")
+
+        catalog = self.client.get(reverse("loyalty:rewards"))
+
+        self.assertContains(catalog, f'value="{requests_url}"')
+
+        response = self.client.post(
+            self.confirm_url(), {"comment": "Из каталога", "next": requests_url}
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], requests_url)
+        self.assertIn(
+            "Заявка на",
+            " ".join(str(message) for message in get_messages(response.wsgi_request)),
+        )
+        self.assertEqual(self.profile.requests.count(), 1)
+
+    def test_anonymous_reaches_confirmation_via_login(self):
+        self.set_balance(1000)
+        url = self.confirm_url()
+
+        first = self.client.get(url)
+
+        self.assertEqual(first.status_code, 302)
+        login_url = first["Location"]
+        self.assertIn(reverse("loyalty:login"), login_url)
+
+        logged_in = self.client.post(
+            login_url, {"username": "participant", "password": "Participant12345"}
+        )
+
+        self.assertEqual(logged_in.status_code, 302)
+        self.assertEqual(logged_in["Location"], url)
+
+        confirmation = self.client.get(url)
+
+        self.assertEqual(confirmation.status_code, 200)
+        self.assertContains(confirmation, self.reward.name)
+
+        created = self.client.post(url, {"comment": "После входа"})
+
+        self.assertEqual(created.status_code, 302)
+        self.assertEqual(self.profile.requests.count(), 1)
+
+    def test_insufficient_points_renders_confirmation_with_error(self):
+        self.set_balance(50)
+        self.client.force_login(self.participant)
+
+        response = self.client.post(self.confirm_url(), {"comment": "Не хватит"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Недостаточно баллов")
+        self.assertFalse(self.profile.requests.exists())
+
+    def test_zero_stock_disables_form_and_confirmation_shows_error(self):
+        self.reward.stock = 0
+        self.reward.save(update_fields=["stock"])
+        self.set_balance(1000)
+        self.client.force_login(self.participant)
+        url = self.confirm_url()
+
+        catalog = self.client.get(reverse("loyalty:rewards"))
+
+        self.assertEqual(catalog.status_code, 200)
+        self.assertContains(catalog, "Закончилась")
+        self.assertNotContains(catalog, f'action="{url}"')
+
+        confirmation = self.client.get(url)
+
+        self.assertEqual(confirmation.status_code, 200)
+        self.assertContains(confirmation, "Награда закончилась")
+
+        response = self.client.post(url, {"comment": ""})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Награда закончилась")
+        self.assertFalse(self.profile.requests.exists())
+
+    def test_unsafe_next_is_ignored(self):
+        self.set_balance(1000)
+        self.client.force_login(self.participant)
+
+        response = self.client.post(
+            self.confirm_url(),
+            {"comment": "", "next": "https://example.org/phishing"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("loyalty:cabinet_rewards"))
+
+    def test_public_catalog_shows_form_for_participant_and_login_for_anonymous(self):
+        self.set_balance(1000)
+        url = self.confirm_url()
+        self.client.force_login(self.participant)
+
+        participant_page = self.client.get(reverse("loyalty:rewards"))
+
+        self.assertEqual(participant_page.status_code, 200)
+        self.assertContains(participant_page, f'action="{url}"')
+        self.assertContains(participant_page, 'name="next"')
+
+        self.client.logout()
+
+        anonymous_page = self.client.get(reverse("loyalty:rewards"))
+
+        self.assertEqual(anonymous_page.status_code, 200)
+        self.assertContains(anonymous_page, f"{reverse('loyalty:login')}?next=")
+        self.assertContains(anonymous_page, url)
+        self.assertContains(anonymous_page, "Войти и получить")
+        self.assertNotContains(anonymous_page, f'action="{url}"')
