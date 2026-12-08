@@ -80,11 +80,12 @@ class PurchaseAdmin(admin.ModelAdmin):
         "purchased_at",
         "amount",
         "points_accrued",
+        "points_spent",
         "status",
     )
     search_fields = ("receipt_number", "participant__card_number", "participant__user__last_name")
     list_filter = ("status", "purchased_at")
-    readonly_fields = ("points_accrued",)
+    readonly_fields = ("points_accrued", "points_spent")
 
 
 @admin.register(PointTransaction)

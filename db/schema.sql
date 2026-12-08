@@ -205,10 +205,12 @@ CREATE TABLE loyalty_purchase (
     purchased_at timestamp with time zone NOT NULL DEFAULT now(),
     amount numeric(12, 2) NOT NULL,
     points_accrued integer NOT NULL DEFAULT 0,
+    points_spent integer NOT NULL DEFAULT 0,
     status varchar(20) NOT NULL DEFAULT 'confirmed',
     comment varchar(255) NOT NULL DEFAULT '',
     created_by_id bigint,
     created_at timestamp with time zone NOT NULL DEFAULT now(),
+    CONSTRAINT loyalty_purchase_points_spent_check CHECK (points_spent >= 0),
     CONSTRAINT loyalty_purchase_participant_id_fkey
         FOREIGN KEY (participant_id) REFERENCES loyalty_participantprofile(id) ON DELETE PROTECT
         DEFERRABLE INITIALLY DEFERRED,

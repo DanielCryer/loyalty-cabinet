@@ -252,6 +252,7 @@ class Purchase(models.Model):
         validators=[MinValueValidator(Decimal("0.01"))],
     )
     points_accrued = models.IntegerField("Начислено баллов", default=0)
+    points_spent = models.PositiveIntegerField("Списано баллов", default=0)
     status = models.CharField(
         "Статус",
         max_length=20,
