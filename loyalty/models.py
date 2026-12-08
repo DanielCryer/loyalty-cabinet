@@ -526,6 +526,14 @@ class Feedback(models.Model):
     status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.NEW)
     response = models.TextField("Ответ", blank=True)
     created_at = models.DateTimeField("Создано", auto_now_add=True)
+    user = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="appeals",
+        verbose_name="Участник",
+    )
     processed_by = models.ForeignKey(
         User,
         on_delete=models.SET_NULL,

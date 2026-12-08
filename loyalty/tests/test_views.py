@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from loyalty.models import (
+    Feedback,
     News,
     ParticipantProfile,
     PointTransaction,
@@ -83,6 +84,32 @@ class PublicViewTests(LoyaltyTestCase):
 
         self.assertEqual(response.status_code, 404)
         self.assertContains(response, "Андреенков Даниил Борисович", status_code=404)
+
+    def post_feedback(self):
+        return self.client.post(
+            reverse("loyalty:feedback"),
+            {
+                "name": "Даниил",
+                "email": "d@example.com",
+                "phone": "",
+                "topic": "Вопрос с сайта",
+                "message": "Текст",
+            },
+        )
+
+    def test_public_feedback_under_login_is_linked_to_user(self):
+        self.client.force_login(self.participant)
+
+        response = self.post_feedback()
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Feedback.objects.get(topic="Вопрос с сайта").user, self.participant)
+
+    def test_anonymous_public_feedback_has_no_user(self):
+        response = self.post_feedback()
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIsNone(Feedback.objects.get(topic="Вопрос с сайта").user)
 
 
 class RegistrationViewTests(LoyaltyTestCase):

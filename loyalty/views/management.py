@@ -48,6 +48,7 @@ from ..services import (
     import_purchases_csv,
     issue_redemption,
     log_action,
+    notify,
     reject_redemption,
     reverse_purchase,
     site_settings,
@@ -513,11 +514,20 @@ def feedback_list(request):
 @require_http_methods(["GET", "POST"])
 def feedback_detail(request, pk):
     obj = get_object_or_404(Feedback, pk=pk)
+    old_status, old_response = obj.status, obj.response
     form = ManagerResponseForm(request.POST or None, instance=obj)
     if request.method == "POST" and form.is_valid():
         obj = form.save(commit=False)
         obj.processed_by = request.user
         obj.save()
+        if obj.user_id and (obj.status != old_status or obj.response != old_response):
+            detail = obj.response or f"Новый статус: {obj.get_status_display()}"
+            notify(
+                obj.user,
+                "Ответ на обращение" if obj.response else "Статус обращения",
+                f"Обращение «{obj.topic}». {detail}",
+                "/cabinet/support/",
+            )
         messages.success(request, "Обращение обновлено.")
         return redirect("loyalty:manage_feedback")
     return render(

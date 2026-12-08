@@ -136,7 +136,10 @@ def feedback(request):
         }
     form = FeedbackForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
-        obj = form.save()
+        obj = form.save(commit=False)
+        if request.user.is_authenticated:
+            obj.user = request.user
+        obj.save()
         log_action(
             request.user,
             "Отправлено обращение",

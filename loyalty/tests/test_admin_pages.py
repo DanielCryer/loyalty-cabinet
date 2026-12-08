@@ -354,3 +354,32 @@ class DjangoAdminActionTests(LoyaltyTestCase):
         self.assertEqual(in_progress.processed_by, self.admin)
         self.assertIsNone(closed.processed_by)
         self.assertContains(response, "Закрыто обращений: 2.")
+
+    def test_close_selected_feedback_notifies_linked_users(self):
+        linked = Feedback.objects.create(
+            name="Первый",
+            email="first@example.com",
+            topic="Связанное обращение",
+            message="Текст",
+            user=self.participant,
+            status=Feedback.Status.NEW,
+        )
+        anonymous = Feedback.objects.create(
+            name="Второй",
+            email="second@example.com",
+            topic="Без пользователя",
+            message="Текст",
+            status=Feedback.Status.NEW,
+        )
+
+        response = self._run_action("feedback", "close_selected", [linked, anonymous])
+
+        linked.refresh_from_db()
+        anonymous.refresh_from_db()
+        self.assertEqual(linked.status, Feedback.Status.CLOSED)
+        self.assertEqual(anonymous.status, Feedback.Status.CLOSED)
+        notifications = self.participant.notifications.filter(title="Статус обращения")
+        self.assertEqual(notifications.count(), 1)
+        self.assertIn("Связанное обращение", notifications.get().message)
+        self.assertEqual(notifications.get().link, "/cabinet/support/")
+        self.assertContains(response, "Закрыто обращений: 2.")

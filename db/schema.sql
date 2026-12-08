@@ -1,5 +1,5 @@
 -- PostgreSQL-схема «Личный кабинет участника программы лояльности».
--- Соответствует loyalty/models.py и миграции loyalty/0001_initial.py.
+-- Соответствует loyalty/models.py и миграциям loyalty/0001_initial.py–0003.
 -- В models.py 17 моделей; ниже также создаются автосозданные M2M-таблицы
 -- и служебные таблицы Django, необходимые для самостоятельного развёртывания.
 -- Применять только к пустой базе. Для развития схемы используйте миграции.
@@ -302,7 +302,11 @@ CREATE TABLE loyalty_feedback (
     status varchar(20) NOT NULL DEFAULT 'new',
     response text NOT NULL DEFAULT '',
     created_at timestamp with time zone NOT NULL DEFAULT now(),
+    user_id bigint,
     processed_by_id bigint,
+    CONSTRAINT loyalty_feedback_user_id_fkey
+        FOREIGN KEY (user_id) REFERENCES loyalty_user(id) ON DELETE SET NULL
+        DEFERRABLE INITIALLY DEFERRED,
     CONSTRAINT loyalty_feedback_processed_by_id_fkey
         FOREIGN KEY (processed_by_id) REFERENCES loyalty_user(id) ON DELETE SET NULL
         DEFERRABLE INITIALLY DEFERRED
@@ -375,6 +379,7 @@ CREATE INDEX django_session_expire_date_idx ON django_session (expire_date);
 
 CREATE INDEX loyalty_auditlog_user_id_102ae1eb ON loyalty_auditlog (user_id);
 CREATE INDEX loyalty_feedback_processed_by_id_99d44684 ON loyalty_feedback (processed_by_id);
+CREATE INDEX loyalty_feedback_user_id_7b996c2d ON loyalty_feedback (user_id);
 CREATE INDEX loyalty_news_author_id_3ddaab05 ON loyalty_news (author_id);
 CREATE INDEX loyalty_notification_user_id_bc081e39 ON loyalty_notification (user_id);
 CREATE INDEX loyalty_participantprofile_level_id_dc2a54c7 ON loyalty_participantprofile (level_id);

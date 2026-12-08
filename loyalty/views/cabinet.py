@@ -12,6 +12,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from ..decorators import participant_required
 from ..forms import FeedbackForm, ProfileForm
 from ..models import (
+    Feedback,
     ParticipantProfile,
     PointTransaction,
     RedemptionRequest,
@@ -196,7 +197,9 @@ def support(request):
     }
     form = FeedbackForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
-        obj = form.save()
+        obj = form.save(commit=False)
+        obj.user = request.user
+        obj.save()
         log_action(
             request.user,
             "Обращение из кабинета",
@@ -204,14 +207,19 @@ def support(request):
             obj.pk,
             ip=request.META.get("REMOTE_ADDR"),
         )
-        messages.success(request, "Обращение отправлено. Ответ придёт на указанный email.")
+        messages.success(
+            request,
+            "Обращение отправлено. Статус и ответ появятся в разделе «Мои обращения».",
+        )
         return redirect("loyalty:cabinet_support")
+    appeals = Feedback.objects.filter(user=request.user).order_by("-created_at")[:10]
     return render(
         request,
         "cabinet/support.html",
         {
             "form": form,
             "profile": profile,
+            "appeals": appeals,
             "crumbs": [("Личный кабинет", "/cabinet/"), ("Поддержка", None)],
         },
     )

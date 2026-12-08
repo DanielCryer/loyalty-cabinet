@@ -23,7 +23,7 @@ from .models import (
     StoreSettings,
     User,
 )
-from .services import approve_redemption, issue_redemption, reject_redemption
+from .services import approve_redemption, issue_redemption, notify, reject_redemption
 
 
 def _process_redemptions(model_admin, request, queryset, handler, required_status, label):
@@ -176,17 +176,26 @@ class PromotionAdmin(admin.ModelAdmin):
 
 @admin.register(Feedback)
 class FeedbackAdmin(admin.ModelAdmin):
-    list_display = ("name", "topic", "status", "created_at")
+    list_display = ("name", "topic", "status", "user", "created_at")
     list_filter = ("status",)
     actions = ("close_selected",)
 
     @admin.action(description="Закрыть выбранные")
     def close_selected(self, request, queryset):
-        updated = queryset.exclude(status=Feedback.Status.CLOSED).update(
-            status=Feedback.Status.CLOSED,
-            processed_by=request.user,
-        )
-        self.message_user(request, f"Закрыто обращений: {updated}.")
+        closed = 0
+        for obj in queryset.exclude(status=Feedback.Status.CLOSED).select_related("user"):
+            obj.status = Feedback.Status.CLOSED
+            obj.processed_by = request.user
+            obj.save(update_fields=["status", "processed_by"])
+            closed += 1
+            if obj.user_id:
+                notify(
+                    obj.user,
+                    "Статус обращения",
+                    f"Обращение «{obj.topic}». Новый статус: {obj.get_status_display()}.",
+                    "/cabinet/support/",
+                )
+        self.message_user(request, f"Закрыто обращений: {closed}.")
 
 
 @admin.register(StoreSettings)
