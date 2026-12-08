@@ -11,9 +11,9 @@ cd D:\projects\loyalty-cabinet
 & "C:\Users\Ximik\AppData\Local\Programs\Python\Python310\python.exe" scripts\smoke_check.py
 ```
 
-`check` сообщает об отсутствии проблем, `test` выполняет 127 тестов, `smoke_check.py` проходит 40 адресов без провалов и ожидает 403 на `/manage/settings/` для менеджера.
+`check` сообщает об отсутствии проблем, `test` выполняет 129 тестов, `smoke_check.py` проходит 40 адресов без провалов и ожидает 403 на `/manage/settings/` для менеджера.
 
-Отдельные прогоны: `test_access` — 6, `test_views` — 22, `test_admin_pages` — 20 тестов.
+Отдельные прогоны: `test_access` — 6, `test_views` — 22, `test_admin_pages` — 20, `test_media` — 2.
 
 ## Структура тестов
 
@@ -28,8 +28,13 @@ cd D:\projects\loyalty-cabinet
 |`test_expire_points_command.py`, `test_accrue_birthdays_command.py`|`dry-run`, идемпотентность команд|
 |`test_forms_registration.py`, `test_forms_purchase.py`|Валидация форм, дубликаты номера чека, лимит списания по балансу и проценту из настроек|
 |`test_views_requests.py`, `test_views_bulk.py`, `test_views_import.py`|Сценарии кабинета и панели, массовые действия, импорт CSV (включая `points_spent` и ошибки строк); привязка обращений, статус и ответ в кабинете, уведомления при ответе менеджера|
+|`test_media.py`|Раздача загруженных файлов при `DEBUG=0`: существующий файл отдаётся, отсутствующий — 404|
 
 Общие фикстуры находятся в `loyalty/tests/base.py`. Новые тесты бизнес-логики добавляются в `test_services.py` или отдельный модуль с наследованием от `LoyaltyTestCase`; тесты команд используют `call_command` и `StringIO`.
+
+## PostgreSQL на хостинге
+
+На Alwaysdata база PostgreSQL 17.12 принимает миграции, демо-данные и смоук-проверку: 40 адресов, 0 провалов. Полный `manage.py test` там не запускается — у пользователя базы нет права `CREATEDB`. Поэтому набор из 129 тестов подтверждён на SQLite, а PostgreSQL проверен миграциями и смоуком на живом сайте.
 
 ## Исправленные дефекты
 
