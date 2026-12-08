@@ -15,7 +15,7 @@ django.setup()
 from django.test import Client  # noqa: E402
 
 ANON = [
-    "/", "/about/", "/how-it-works/", "/levels/", "/rewards/", "/promotions/",
+    "/", "/about/", "/how-it-works/", "/levels/", "/rewards/",
     "/news/", "/faq/", "/contacts/", "/feedback/", "/privacy/", "/help/",
     "/login/", "/register/",
 ]

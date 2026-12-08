@@ -40,28 +40,6 @@
         </div>
     </section>
 
-    {% if promotions %}
-    <section class="py-4">
-        <div class="d-flex justify-content-between align-items-end mb-3">
-            <h2 class="h3 mb-0">Акции</h2>
-            <a class="btn btn-sm btn-outline-secondary" href="{% url 'loyalty:promotions' %}">Все акции</a>
-        </div>
-        <div class="row g-3">
-            {% for promo in promotions %}
-                <div class="col-md-4">
-                    <div class="card h-100">
-                        <div class="card-body">
-                            <div class="badge text-bg-light mb-2">{{ promo.starts_at|date:"d.m.Y" }}{% if promo.ends_at %} — {{ promo.ends_at|date:"d.m.Y" }}{% endif %}</div>
-                            <h3 class="h5">{{ promo.title }}</h3>
-                            <p class="text-muted mb-0">{{ promo.subtitle|default:promo.body|truncatechars:120 }}</p>
-                        </div>
-                    </div>
-                </div>
-            {% endfor %}
-        </div>
-    </section>
-    {% endif %}
-
     <section class="py-4">
         <div class="d-flex justify-content-between align-items-end mb-3">
             <div>

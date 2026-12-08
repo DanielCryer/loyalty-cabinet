@@ -5,7 +5,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 
 from loyalty.models import (
@@ -58,7 +58,6 @@ class PublicViewTests(LoyaltyTestCase):
             "loyalty:how_it_works",
             "loyalty:levels",
             "loyalty:rewards",
-            "loyalty:promotions",
             "loyalty:news_list",
             "loyalty:faq",
             "loyalty:contacts",
@@ -411,3 +410,37 @@ class ManagementViewTests(LoyaltyTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Списано")
         self.assertContains(response, '<td class="text-end">200</td>')
+
+
+class PromotionRemovalTests(LoyaltyTestCase):
+    def test_promotions_url_returns_404(self):
+        response = self.client.get("/promotions/")
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_promotion_url_names_are_not_resolved(self):
+        with self.assertRaises(NoReverseMatch):
+            reverse("loyalty:promotions")
+        with self.assertRaises(NoReverseMatch):
+            reverse("loyalty:manage_promotion_create")
+
+    def test_home_menu_has_ten_items_without_promotions(self):
+        response = self.client.get(reverse("loyalty:home"))
+
+        self.assertEqual(response.status_code, 200)
+        menu = response.context["menu_items"]
+        self.assertEqual(len(menu), 10)
+        self.assertNotIn("Акции", [label for _, label in menu])
+        self.assertNotContains(response, "Акции")
+        self.assertNotContains(response, "Все акции")
+
+    def test_content_page_opens_without_promotions(self):
+        self.client.force_login(self.manager)
+
+        response = self.client.get(reverse("loyalty:manage_content"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Новости")
+        self.assertContains(response, "FAQ")
+        self.assertNotContains(response, "Акции")
+        self.assertNotContains(response, "promotion")

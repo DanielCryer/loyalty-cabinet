@@ -2,7 +2,7 @@
 
 from django.urls import reverse
 
-from loyalty.models import AuditLog, Feedback, News, Notification, RedemptionRequest, User
+from loyalty.models import AuditLog, FAQ, Feedback, News, Notification, RedemptionRequest, User
 from loyalty.services import approve_redemption, create_redemption, reject_redemption
 
 from .base import LoyaltyTestCase
@@ -60,6 +60,56 @@ class AdminPageTests(LoyaltyTestCase):
 
         content = self.client.get(reverse("loyalty:manage_content"), {"q": "нет-такого-контента"})
         self.assertNotContains(content, "Уникальная новость")
+
+    def test_manager_creates_news_and_sees_it_in_content(self):
+        self.client.force_login(self.manager)
+        form_page = self.client.get(reverse("loyalty:manage_news_create"))
+        self.assertEqual(form_page.status_code, 200)
+
+        response = self.client.post(
+            reverse("loyalty:manage_news_create"),
+            {
+                "title": "Новость через форму",
+                "slug": "news-via-form",
+                "excerpt": "Краткое описание",
+                "body": "Текст новости через форму.",
+                "published_at": "2026-12-08 12:00",
+                "is_published": "on",
+            },
+            follow=True,
+        )
+
+        self.assertRedirects(response, reverse("loyalty:manage_content"))
+        self.assertContains(response, "Новость через форму")
+        news = News.objects.get(slug="news-via-form")
+        self.assertEqual(news.author, self.manager)
+        content = self.client.get(reverse("loyalty:manage_content"))
+        self.assertEqual(content.status_code, 200)
+        self.assertContains(content, "Новость через форму")
+
+    def test_manager_creates_faq_and_sees_it_in_content(self):
+        self.client.force_login(self.manager)
+        form_page = self.client.get(reverse("loyalty:manage_faq_create"))
+        self.assertEqual(form_page.status_code, 200)
+
+        response = self.client.post(
+            reverse("loyalty:manage_faq_create"),
+            {
+                "question": "Как получить карту?",
+                "answer": "Зарегистрируйтесь на сайте.",
+                "order": "1",
+                "is_published": "on",
+            },
+            follow=True,
+        )
+
+        self.assertRedirects(response, reverse("loyalty:manage_content"))
+        self.assertContains(response, "Как получить карту?")
+        faq = FAQ.objects.get(question="Как получить карту?")
+        self.assertEqual(faq.answer, "Зарегистрируйтесь на сайте.")
+        content = self.client.get(reverse("loyalty:manage_content"))
+        self.assertEqual(content.status_code, 200)
+        self.assertContains(content, "Как получить карту?")
 
     def test_audit_search_by_action_entity_and_user(self):
         login = AuditLog.objects.create(

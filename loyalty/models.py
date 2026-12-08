@@ -472,24 +472,6 @@ class FAQ(models.Model):
         return self.question
 
 
-class Promotion(models.Model):
-    title = models.CharField("Заголовок", max_length=200)
-    subtitle = models.CharField("Подзаголовок", max_length=255, blank=True)
-    body = models.TextField("Описание", blank=True)
-    image = models.ImageField("Изображение", upload_to="promotions/", blank=True)
-    starts_at = models.DateField("Начало", default=timezone.localdate)
-    ends_at = models.DateField("Окончание", null=True, blank=True)
-    is_active = models.BooleanField("Активна", default=True)
-
-    class Meta:
-        ordering = ["-starts_at"]
-        verbose_name = "Акция"
-        verbose_name_plural = "Акции"
-
-    def __str__(self):
-        return self.title
-
-
 class Notification(models.Model):
     user = models.ForeignKey(
         User,

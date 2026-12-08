@@ -10,7 +10,6 @@ from .models import (
     Level,
     News,
     ParticipantProfile,
-    Promotion,
     Purchase,
     Reward,
     StoreSettings,
@@ -244,16 +243,6 @@ class FAQForm(forms.ModelForm):
     class Meta:
         model = FAQ
         fields = ("question", "answer", "order", "is_published")
-
-
-class PromotionForm(forms.ModelForm):
-    class Meta:
-        model = Promotion
-        fields = ("title", "subtitle", "body", "image", "starts_at", "ends_at", "is_active")
-        widgets = {
-            "starts_at": forms.DateInput(attrs={"type": "date"}),
-            "ends_at": forms.DateInput(attrs={"type": "date"}),
-        }
 
 
 class FeedbackForm(forms.ModelForm):

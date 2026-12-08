@@ -12,7 +12,6 @@ from ..models import (
     Level,
     News,
     ParticipantProfile,
-    Promotion,
     Purchase,
     Reward,
     RewardCategory,
@@ -27,7 +26,6 @@ def _crumbs(*items):
 def home(request):
     rewards = Reward.objects.filter(is_active=True, stock__gt=0).select_related("category")[:6]
     news = News.objects.filter(is_published=True)[:3]
-    promotions = Promotion.objects.filter(is_active=True)[:3]
     stats = {
         "participants": ParticipantProfile.objects.count(),
         "rewards": Reward.objects.filter(is_active=True).count(),
@@ -36,7 +34,7 @@ def home(request):
     return render(
         request,
         "public/home.html",
-        {"rewards": rewards, "news": news, "promotions": promotions, "stats": stats, "crumbs": []},
+        {"rewards": rewards, "news": news, "stats": stats, "crumbs": []},
     )
 
 
@@ -78,15 +76,6 @@ def rewards(request):
             "query": query,
             "crumbs": _crumbs(("Награды", None)),
         },
-    )
-
-
-def promotions(request):
-    items = Promotion.objects.filter(is_active=True)
-    return render(
-        request,
-        "public/promotions.html",
-        {"promotions": items, "crumbs": _crumbs(("Акции", None))},
     )
 
 

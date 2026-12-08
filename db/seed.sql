@@ -8,7 +8,7 @@ INSERT INTO loyalty_level (name, min_spent, accrual_percent, discount_percent, c
 VALUES
     ('Бронза', 0, 3, 0, '#b08d57', 'Базовое начисление баллов и доступ к каталогу наград.', 0),
     ('Серебро', 5000, 5, 3, '#8c9aa8', 'Повышенное начисление и скидка 3% на отдельные категории.', 1),
-    ('Золото', 20000, 7, 5, '#c9a227', 'Максимальное начисление, скидка 5% и приоритетный доступ к акциям.', 2)
+    ('Золото', 20000, 7, 5, '#c9a227', 'Максимальное начисление, скидка 5% и приоритетное обслуживание.', 2)
 ON CONFLICT DO NOTHING;
 
 INSERT INTO loyalty_category (name, slug, "order")
@@ -74,7 +74,7 @@ FROM loyalty_rewardcategory WHERE slug = 'books'
 ON CONFLICT DO NOTHING;
 
 INSERT INTO loyalty_reward (category_id, name, description, cost_points, stock, terms, is_active)
-SELECT id, 'Скидка 10% на заказ', 'Скидка 10% на одну покупку.', 600, 50, 'Не суммируется с акциями', true
+SELECT id, 'Скидка 10% на заказ', 'Скидка 10% на одну покупку.', 600, 50, 'Не суммируется с другими наградами', true
 FROM loyalty_rewardcategory WHERE slug = 'privileges'
 ON CONFLICT DO NOTHING;
 

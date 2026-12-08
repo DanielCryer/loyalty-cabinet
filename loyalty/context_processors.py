@@ -8,7 +8,6 @@ MENU = [
     ("loyalty:how_it_works", "Как участвовать"),
     ("loyalty:levels", "Уровни"),
     ("loyalty:rewards", "Награды"),
-    ("loyalty:promotions", "Акции"),
     ("loyalty:news_list", "Новости"),
     ("loyalty:faq", "FAQ"),
     ("loyalty:contacts", "Контакты"),

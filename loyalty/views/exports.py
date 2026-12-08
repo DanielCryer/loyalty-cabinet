@@ -195,7 +195,7 @@ def build_certificate(profile: ParticipantProfile):
 
     doc.add_paragraph()
     benefits = doc.add_paragraph(
-        "Сертификат даёт право получать награды каталога, участвовать в акциях "
+        "Сертификат даёт право получать награды каталога "
         "и пользоваться привилегиями своего уровня."
     )
     benefits.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY

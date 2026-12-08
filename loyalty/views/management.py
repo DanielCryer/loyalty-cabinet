@@ -20,7 +20,6 @@ from ..forms import (
     ManagerResponseForm,
     NewsForm,
     NotificationForm,
-    PromotionForm,
     PurchaseForm,
     RewardForm,
     StoreSettingsForm,
@@ -33,7 +32,6 @@ from ..models import (
     News,
     Notification,
     ParticipantProfile,
-    Promotion,
     Purchase,
     RedemptionRequest,
     Reward,
@@ -401,18 +399,15 @@ def content(request):
     query = request.GET.get("q", "").strip()
     news = News.objects.all()
     faq = FAQ.objects.all()
-    promotions = Promotion.objects.all()
     if query:
         news = news.filter(Q(title__icontains=query) | Q(body__icontains=query))
         faq = faq.filter(Q(question__icontains=query) | Q(answer__icontains=query))
-        promotions = promotions.filter(Q(title__icontains=query) | Q(body__icontains=query))
     return render(
         request,
         "management/content.html",
         {
             "news": news[:20],
             "faq": faq[:20],
-            "promotions": promotions[:20],
             "query": query,
             "crumbs": _manage_crumbs(("Контент", None)),
         },
@@ -463,29 +458,6 @@ def faq_form(request, pk=None):
             "crumbs": _manage_crumbs(
                 ("Контент", "/manage/content/"),
                 ("FAQ", None),
-            ),
-        },
-    )
-
-
-@manager_required
-@require_http_methods(["GET", "POST"])
-def promotion_form(request, pk=None):
-    instance = get_object_or_404(Promotion, pk=pk) if pk else None
-    form = PromotionForm(request.POST or None, request.FILES or None, instance=instance)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "Акция сохранена.")
-        return redirect("loyalty:manage_content")
-    return render(
-        request,
-        "management/form.html",
-        {
-            "form": form,
-            "title": "Акция",
-            "crumbs": _manage_crumbs(
-                ("Контент", "/manage/content/"),
-                ("Акция", None),
             ),
         },
     )

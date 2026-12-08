@@ -15,7 +15,6 @@ from .models import (
     ParticipantProfile,
     PointTransaction,
     Product,
-    Promotion,
     Purchase,
     RedemptionRequest,
     Reward,
@@ -167,11 +166,6 @@ class NewsAdmin(admin.ModelAdmin):
 @admin.register(FAQ)
 class FAQAdmin(admin.ModelAdmin):
     list_display = ("question", "order", "is_published")
-
-
-@admin.register(Promotion)
-class PromotionAdmin(admin.ModelAdmin):
-    list_display = ("title", "starts_at", "ends_at", "is_active")
 
 
 @admin.register(Feedback)

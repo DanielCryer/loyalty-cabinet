@@ -11,9 +11,9 @@ cd D:\projects\loyalty-cabinet
 & "C:\Users\Ximik\AppData\Local\Programs\Python\Python310\python.exe" scripts\smoke_check.py
 ```
 
-`check` сообщает об отсутствии проблем, `test` выполняет 105 тестов, `smoke_check.py` проходит 41 адрес без провалов и ожидает 403 на `/manage/settings/` для менеджера.
+`check` сообщает об отсутствии проблем, `test` выполняет 111 тестов, `smoke_check.py` проходит 40 адресов без провалов и ожидает 403 на `/manage/settings/` для менеджера.
 
-Отдельные прогоны: `test_access` — 6, `test_views` — 18, `test_admin_pages` — 18 тестов.
+Отдельные прогоны: `test_access` — 6, `test_views` — 22, `test_admin_pages` — 20 тестов.
 
 ## Структура тестов
 

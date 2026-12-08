@@ -16,7 +16,6 @@ from loyalty.models import (
     ParticipantProfile,
     PointTransaction,
     Product,
-    Promotion,
     Purchase,
     RedemptionRequest,
     Reward,
@@ -70,7 +69,6 @@ class Command(BaseCommand):
             Category.objects.all().delete()
             News.objects.all().delete()
             FAQ.objects.all().delete()
-            Promotion.objects.all().delete()
             Feedback.objects.all().delete()
             Level.objects.all().delete()
 
@@ -133,7 +131,7 @@ class Command(BaseCommand):
                 7,
                 5,
                 "#c9a227",
-                "Максимальное начисление, скидка 5% и приоритетный доступ к акциям.",
+                "Максимальное начисление, скидка 5% и приоритетное обслуживание.",
             ),
         ]
         levels = []
@@ -266,7 +264,7 @@ class Command(BaseCommand):
                 600,
                 50,
                 "Скидка 10% на одну покупку.",
-                "Не суммируется с акциями",
+                "Не суммируется с другими наградами",
             ),
         ]
         result = []
@@ -545,38 +543,6 @@ class Command(BaseCommand):
             FAQ.objects.update_or_create(
                 question=question,
                 defaults={"answer": answer, "order": order, "is_published": True},
-            )
-
-        promotions = [
-            (
-                "Двойные баллы на книги",
-                "Только до конца месяца",
-                "При покупке учебной литературы начисляем двойные баллы. "
-                "Уровень и остальные правила сохраняются.",
-            ),
-            (
-                "Приведи друга",
-                "Бонус за рекомендацию",
-                "Друг регистрируется по вашей карте, "
-                "вы получаете 300 баллов после его первой покупки.",
-            ),
-            (
-                "Мерч по специальной цене",
-                "Для уровней «Серебро» и «Золото»",
-                "Фирменная одежда и аксессуары доступны за баллы по сниженной стоимости.",
-            ),
-        ]
-        today = timezone.localdate()
-        for idx, (title, subtitle, body) in enumerate(promotions):
-            Promotion.objects.update_or_create(
-                title=title,
-                defaults={
-                    "subtitle": subtitle,
-                    "body": body,
-                    "starts_at": today - timedelta(days=idx * 5),
-                    "ends_at": today + timedelta(days=30 - idx * 5),
-                    "is_active": True,
-                },
             )
 
     def _feedback(self):
