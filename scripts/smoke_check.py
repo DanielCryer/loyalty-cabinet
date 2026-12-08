@@ -1,4 +1,4 @@
-"""Дымовая проверка страниц: аноним, участник, менеджер, администратор."""
+"""Смоук-проверка страниц: аноним, участник, менеджер, администратор."""
 
 import os
 import sys
@@ -67,7 +67,7 @@ def main():
     if response.status_code != 403:
         failures += 1
     failures += check(login("admin", "Admin12345"), ADMIN, "admin")
-    print(f"\nПровалов: {failures}")
+    print(f"\nНе пройдено проверок: {failures}")
     return 1 if failures else 0
 
 
